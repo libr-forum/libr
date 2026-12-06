@@ -449,6 +449,14 @@ func (c *Client) call(ctx context.Context, op string, p peer.ID, pid protocol.ID
 	err := c.connect(ctx, p)
 	if err == nil {
 		n, err = wire.CallN(ctx, c.Host, p, pid, req, resp)
+		if err != nil && ctx.Err() == nil {
+			// The connection may have died with the relay it ran through. Drop it and
+			// retry once over a fresh one (every LIBR request is idempotent).
+			_ = c.Host.Network().ClosePeer(p)
+			if err = c.connect(ctx, p); err == nil {
+				n, err = wire.CallN(ctx, c.Host, p, pid, req, resp)
+			}
+		}
 	}
 	if err == nil {
 		err = check()
