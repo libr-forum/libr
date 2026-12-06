@@ -1,0 +1,3 @@
+{"run":"e1-m10-wan-r1","mods":10,"f":3,"dbs":10,"profile":"wan","n":40,"reads":10,
+ "down_mods":0,"churn":"","commit":"edb5756-dirty",
+ "date":"2026-11-23T17:55:45Z","host_cpus":16}

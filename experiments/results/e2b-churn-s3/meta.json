@@ -1,0 +1,3 @@
+{"run":"e2b-churn-s3","mods":4,"f":1,"dbs":16,"profile":"lan","n":60,"reads":10,
+ "down_mods":0,"churn":"2 4 6 8 10 12 13","commit":"edb5756-dirty",
+ "date":"2026-11-23T17:00:18Z","host_cpus":16}

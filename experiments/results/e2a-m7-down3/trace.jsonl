@@ -1,0 +1,120 @@
+{"tag":"post-0","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":701.517,"bytes":458}
+{"tag":"post-0","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":777.634,"bytes":458}
+{"tag":"post-0","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":814.385,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-0","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":831.32,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-0","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":883.738,"bytes":458}
+{"tag":"post-0","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":883.759,"bytes":458}
+{"tag":"post-0","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":893.034,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-0","op":"quorum","peer":"","ms":893.189,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-1","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":115.252,"bytes":458}
+{"tag":"post-1","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":117.638,"bytes":458}
+{"tag":"post-1","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":120.221,"bytes":458}
+{"tag":"post-1","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":127.824,"bytes":458}
+{"tag":"post-1","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":356.494,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-1","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":450.55,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-1","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":504.745,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-1","op":"quorum","peer":"","ms":504.869,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-2","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":109.878,"bytes":458}
+{"tag":"post-2","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":113.843,"bytes":458}
+{"tag":"post-2","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":119.948,"bytes":458}
+{"tag":"post-2","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":122.452,"bytes":458}
+{"tag":"post-2","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":435.6,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-2","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":435.765,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-2","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":515.928,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-2","op":"quorum","peer":"","ms":516.005,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-3","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":122.468,"bytes":458}
+{"tag":"post-3","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":122.74,"bytes":458}
+{"tag":"post-3","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":137.459,"bytes":458}
+{"tag":"post-3","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":137.569,"bytes":458}
+{"tag":"post-3","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":331.322,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-3","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":428.858,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-3","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":528.043,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-3","op":"quorum","peer":"","ms":528.372,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-4","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":113.505,"bytes":458}
+{"tag":"post-4","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":115.371,"bytes":458}
+{"tag":"post-4","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":121.656,"bytes":458}
+{"tag":"post-4","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":121.718,"bytes":458}
+{"tag":"post-4","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":443.78,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-4","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":533.697,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-4","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":533.569,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-4","op":"quorum","peer":"","ms":533.863,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-5","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":111.012,"bytes":458}
+{"tag":"post-5","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":119.858,"bytes":458}
+{"tag":"post-5","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":119.976,"bytes":458}
+{"tag":"post-5","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":125.442,"bytes":458}
+{"tag":"post-5","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":443.635,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-5","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":545.555,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-5","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":545.557,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-5","op":"quorum","peer":"","ms":545.755,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-6","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":123.363,"bytes":458}
+{"tag":"post-6","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":123.44,"bytes":458}
+{"tag":"post-6","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":123.597,"bytes":458}
+{"tag":"post-6","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":123.584,"bytes":458}
+{"tag":"post-6","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":454.827,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-6","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":562.48,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-6","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":667.34,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-6","op":"quorum","peer":"","ms":667.464,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-7","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":122.449,"bytes":458}
+{"tag":"post-7","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":124.744,"bytes":458}
+{"tag":"post-7","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":124.841,"bytes":458}
+{"tag":"post-7","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":127.941,"bytes":458}
+{"tag":"post-7","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":463.357,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-7","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":570.324,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-7","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":663.891,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-7","op":"quorum","peer":"","ms":664.349,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-8","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":107.071,"bytes":458}
+{"tag":"post-8","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":116.325,"bytes":458}
+{"tag":"post-8","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":116.379,"bytes":458}
+{"tag":"post-8","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":123.308,"bytes":458}
+{"tag":"post-8","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":424.228,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-8","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":520.866,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-8","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":524.579,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-8","op":"quorum","peer":"","ms":524.84,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-9","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":116.675,"bytes":458}
+{"tag":"post-9","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":116.586,"bytes":458}
+{"tag":"post-9","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":116.6,"bytes":458}
+{"tag":"post-9","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":129.656,"bytes":458}
+{"tag":"post-9","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":505.573,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-9","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":589.105,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-9","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":589.237,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-9","op":"quorum","peer":"","ms":589.626,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-10","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":110.185,"bytes":462}
+{"tag":"post-10","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":119.403,"bytes":462}
+{"tag":"post-10","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":119.561,"bytes":462}
+{"tag":"post-10","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":120.774,"bytes":462}
+{"tag":"post-10","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":450.747,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-10","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":527.533,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-10","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":629.743,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-10","op":"quorum","peer":"","ms":629.891,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-11","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":122.402,"bytes":462}
+{"tag":"post-11","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":126.759,"bytes":462}
+{"tag":"post-11","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":126.785,"bytes":462}
+{"tag":"post-11","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":126.721,"bytes":462}
+{"tag":"post-11","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":431.824,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-11","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":464.949,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-11","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":567.307,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-11","op":"quorum","peer":"","ms":567.605,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-12","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":105.921,"bytes":462}
+{"tag":"post-12","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":108.554,"bytes":462}
+{"tag":"post-12","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":114.126,"bytes":462}
+{"tag":"post-12","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":118.104,"bytes":462}
+{"tag":"post-12","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":425.433,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-12","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":516.839,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-12","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":614.562,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-12","op":"quorum","peer":"","ms":614.79,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-13","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":104.038,"bytes":462}
+{"tag":"post-13","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":114.326,"bytes":462}
+{"tag":"post-13","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":116.802,"bytes":462}
+{"tag":"post-13","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":117.154,"bytes":462}
+{"tag":"post-13","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":408.878,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-13","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":429.128,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-13","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":539.885,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-13","op":"quorum","peer":"","ms":540.084,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}
+{"tag":"post-14","op":"vote","peer":"12D3KooWLX2fp9g6bKNejMHRmctoyMn1DDfyQTjyXkjeHGqiV9CZ","ms":113.52,"bytes":462}
+{"tag":"post-14","op":"vote","peer":"12D3KooWDW3z63XEnRdMLdHoijTuXR6bkznCBgq45coaRDcWkqyL","ms":113.737,"bytes":462}
+{"tag":"post-14","op":"vote","peer":"12D3KooWNTQGQbJNPbSqz3RJZjd79xMPpL4yWNioNQzoEZHTvpAa","ms":119.448,"bytes":462}
+{"tag":"post-14","op":"vote","peer":"12D3KooWRESCV1TSmHYpuTbLY7pk9nRCRLq2xDBVRDDDHjZyB1Go","ms":119.491,"bytes":462}
+{"tag":"post-14","op":"vote","peer":"12D3KooWEmDQc5Ctmim5jJ1Ue4shkjdvzSUps4NXHH88UHBUHRQa","ms":453.026,"bytes":0,"err":"find \u003cpeer.ID 12*BUHRQa\u003e: routing: not found"}
+{"tag":"post-14","op":"vote","peer":"12D3KooWLrmtNGfGhLNxDwujrh1d4ffFzVUmLGWUvdYpqF1vsQRB","ms":462.619,"bytes":0,"err":"find \u003cpeer.ID 12*1vsQRB\u003e: routing: not found"}
+{"tag":"post-14","op":"vote","peer":"12D3KooWS1E7jLPmTeJ3v4WXnnuZ3NxbmqPv6Jn9crAdDiGf5tN9","ms":558.153,"bytes":0,"err":"find \u003cpeer.ID 12*Gf5tN9\u003e: routing: not found"}
+{"tag":"post-14","op":"quorum","peer":"","ms":558.383,"bytes":0,"err":"not enough moderators answered: 4 approved, 0 rejected, 3 unreachable, need 5"}

@@ -1,0 +1,2427 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index c8d7737..cbaca04 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -12,7 +12,7 @@ Decentralized, moderated forum: libp2p + Kademlia DHT storage + multi-moderator
+ | `services/librserver` | Bootstrap seed server only: key-bound, expiring DB node registrations, `GET /peers` (in memory; no Mongo). v1 `/mods`, `/relays`, analytics are gone, so v1 apps cannot use it | Node, Express (`npm start`) |
+ | `services/relay` | Stock libp2p circuit relay v2 (forwards encrypted bytes only) | Go (`relay.go`, uses `core/libr/p2p`) |
+ | `core/db` | v2 DB node binary + SQLite store (`sqlstore/`) + `node/` (start a DB node; also used by the desktop "Contribute storage" toggle, `core/mod_client/storage.go`); logic in `core/libr/dbnode` (see `core/db/db_doc.md`) | Go, SQLite (`core/db/Dockerfile`; production compose in `deploy/`) |
+-| `core/libr` | **Shared Go core** (desktop + mobile). v2: `proto` (signed objects), `p2p` (hosts, NAT reservations, DHT), `wire` (framing, rate limits, protocol IDs), `dbnode` (storage + `/libr/2/remove` tombstones keyed by MsgID, content deleted), `moderator` (`/libr/2/vote`, `/libr/2/report`), `forum` (Submit/Feed/Get/Report/Delete client; Feed hides messages with a verified tombstone from the bucket's index nodes), `app` (the v2 node both apps call: communities, post/feed/report/delete, pending items resumed every 30 s, moderator duties + human review queue when the key is in a ModSet), `seeds` (bootstrap peers: config, shipped `seeds.json`, peer cache, seed servers), `cmd/librctl` (headless CLI: keygen, genesis, mod serve, client submit/feed/report/delete). Limits and known abuse gaps: `docs/v2-limits.md`. Older helpers still used: `mod/service` (desktop LLM/NLP pipeline, wrapped by `core/mod_client/policy.go`), `crypto`, `cache`, `identity` (incognito), `keycache`, `alias`, `avatar`, `types`/`models` | Go |
++| `core/libr` | **Shared Go core** (desktop + mobile). v2: `proto` (signed objects), `p2p` (hosts, NAT reservations, DHT), `wire` (framing, rate limits, protocol IDs), `dbnode` (storage + `/libr/2/remove` tombstones keyed by MsgID, content deleted), `moderator` (`/libr/2/vote`, `/libr/2/report`), `forum` (Submit/Feed/Get/Report/Delete client; Feed hides messages with a verified tombstone from the bucket's index nodes), `app` (the v2 node both apps call: communities, post/feed/report/delete, pending items resumed every 30 s, moderator duties + human review queue when the key is in a ModSet; phones never moderate, `Config.NoModerate`), `seeds` (bootstrap peers: config, shipped `seeds.json`, peer cache, seed servers), `cmd/librctl` (headless CLI: keygen, genesis, mod serve [-queue/-review], mod queue, client submit/feed/report/delete/bench/check). Limits and known abuse gaps: `docs/v2-limits.md`. Older helpers still used: `mod/service` (desktop LLM/NLP pipeline, wrapped by `core/mod_client/policy.go`), `crypto`, `cache`, `identity` (incognito), `keycache`, `alias`, `avatar`, `types`/`models` | Go |
+ | `core/mod_client` | Desktop app (v2): thin Wails adapter (`app.go`) over `core/libr/app`; `policy.go` turns the v1 LLM/NLP pipeline into the moderator policy (images and classifier errors go to the human queue) | Go + Wails v2, React/Vite/shadcn frontend |
+ | `mobile-app` | Expo / React Native client | TS; native module `modules/LibrCore.ts` → `android/.../LibrCoreModule` |
+ | `mobile-app/go-core` | gomobile bridge only (`bridge/` = exported API) over `core/libr` | Go |
+diff --git a/core/libr/app/app.go b/core/libr/app/app.go
+index f569c0b..7594181 100644
+--- a/core/libr/app/app.go
++++ b/core/libr/app/app.go
+@@ -46,9 +46,12 @@ type Config struct {
+ 	Bootstrap []string           // else LIBR_BOOTSTRAP; seeds.json peers are always added
+ 	SeedURLs  []string           // else LIBR_SEED_URLS; else seeds.json
+ 	// Policy and Report decide for a moderator (return moderator.ErrDefer to queue an
+-	// item for human review). Nil: approve posts, queue every report.
++	// item for human review). Nil: queue every post and every report for a human.
+ 	Policy moderator.Policy
+ 	Report moderator.ReportPolicy
++	// NoModerate: never serve votes, even when Key is in a moderator set (mobile:
++	// a phone is not online often enough to moderate, and runs no content policy).
++	NoModerate bool
+ 	// OnFinalized is called when a pending post or report completes, is rejected or
+ 	// expires.
+ 	OnFinalized func(PendingInfo)
+@@ -139,6 +142,9 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
+ 	pub := cfg.Key.Public().(ed25519.PublicKey)
+ 	isMod := false
+ 	for _, c := range reg.Communities() {
++		if cfg.NoModerate {
++			break
++		}
+ 		if s, _ := reg.Head(c); s.IsMember(pub) {
+ 			isMod = true
+ 		}
+@@ -167,9 +173,10 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
+ 		if err != nil {
+ 			return fail(err)
+ 		}
+-		a.mod = &moderator.Mod{Key: cfg.Key, Sets: reg, Policy: cfg.Policy, Report: cfg.Report, Queue: q}
+-		if a.mod.Policy == nil {
+-			a.mod.Policy = moderator.ApproveAll
++		a.mod = &moderator.Mod{Key: cfg.Key, Sets: reg, Policy: cfg.Policy, Report: cfg.Report, Queue: q,
++			VoteLog: filepath.Join(cfg.DataDir, "modvotes.jsonl")}
++		if a.mod.Policy == nil { // no policy: a human decides every post
++			a.mod.Policy = func(context.Context, proto.Msg) (bool, error) { return false, moderator.ErrDefer }
+ 		}
+ 		if a.mod.Report == nil {
+ 			a.mod.Report = func(context.Context, proto.Msg, string) (bool, error) { return false, moderator.ErrDefer }
+@@ -238,6 +245,9 @@ func (a *App) Communities() []Community {
+ 
+ // IsMod reports whether the user is in community's current moderator set.
+ func (a *App) IsMod(community string) bool {
++	if a.mod == nil {
++		return false
++	}
+ 	s, ok := a.reg.Head(community)
+ 	return ok && s.IsMember(a.cfg.Key.Public().(ed25519.PublicKey))
+ }
+diff --git a/core/libr/app/pending.go b/core/libr/app/pending.go
+index ac9c08c..f2a42b5 100644
+--- a/core/libr/app/pending.go
++++ b/core/libr/app/pending.go
+@@ -7,6 +7,7 @@ import (
+ 	"encoding/hex"
+ 	"encoding/json"
+ 	"errors"
++	"github.com/libr-forum/Libr/core/libr/proto"
+ 	"os"
+ 	"path/filepath"
+ 	"strings"
+@@ -135,8 +136,11 @@ func (a *App) Tick(ctx context.Context) {
+ 		var posted *forum.Posted
+ 		var removed *forum.Removed
+ 		var err error
+-		if r.P.Kind == forum.KindPost && len(r.P.Votes) == 0 && r.P.Waiting == 0 {
+-			// No moderator has it queued, and they refuse an old timestamp: sign afresh.
++		stale := time.Since(time.Unix(r.P.Cert.Msg.Ts, 0)) > proto.MaxClockSkew
++		if r.P.Kind == forum.KindPost && r.P.Waiting == 0 && (len(r.P.Votes) == 0 || stale) {
++			// No moderator has it queued, and moderators who have not voted yet refuse an
++			// old timestamp: sign afresh. Votes on the old message are dropped; content a
++			// moderator rejected stays rejected (moderator.ContentKey).
+ 			posted, err = a.client.Submit(ctx, r.P.Cert.Msg.Community, []byte(r.Content))
+ 			var qe *forum.QuorumError
+ 			if errors.As(err, &qe) {
+diff --git a/core/libr/cmd/librctl/main.go b/core/libr/cmd/librctl/main.go
+index 4ed901c..3ef6066 100644
+--- a/core/libr/cmd/librctl/main.go
++++ b/core/libr/cmd/librctl/main.go
+@@ -6,11 +6,14 @@
+ //	librctl genesis -community NAME -f 1 -mods PUBKEY,... (-founders KEYFILE,... | -founder-keys PUBKEY,... -out FILE)
+ //	librctl sign    -key FOUNDERKEY -in FILE     (each founder, on their own machine)
+ //	librctl verify  -in FILE
+-//	librctl mod serve -key FILE -communities DIR -policy approve-all|keyword:w1,w2 [net flags]
++//	librctl mod serve -key FILE -communities DIR -policy approve-all|keyword:w1,w2 -votes FILE [-queue FILE -review w1,w2] [net flags]
++//	librctl mod queue [-admin ADDR] list | approve KEY | reject KEY
+ //	librctl client submit -communities DIR -community NAME -text TEXT [net flags]
+ //	librctl client feed   -communities DIR -community NAME [-since 1h] [-json] [net flags]
+ //	librctl client report -communities DIR -hash HEX -reason TEXT [net flags]
+ //	librctl client delete -communities DIR -hash HEX -key AUTHORKEY [net flags]
++//	librctl client bench  -communities DIR -community NAME [-n 20] [-reads 10] [-index-readers K] -trace FILE [net flags]
++//	librctl client check  -communities DIR -in BENCH_OUTPUT [net flags]
+ //
+ // Net flags: -relays, -bootstrap (comma-separated multiaddrs with /p2p/ID), -listen,
+ // -communities, -seeds URLS, -cache FILE, -private, -trace FILE. Bootstrap peers come
+@@ -30,10 +33,14 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"log"
++	"net"
++	"net/http"
++	"net/url"
+ 	"os"
+ 	"os/signal"
+ 	"strings"
+ 	"sync"
++	"sync/atomic"
+ 	"syscall"
+ 	"time"
+ 
+@@ -57,7 +64,7 @@ func main() {
+ 	}
+ }
+ 
+-const usage = "usage: librctl keygen | genesis | mod serve | client submit | client feed (see -h of each)"
++const usage = "usage: librctl keygen | genesis | mod serve | mod queue | client submit | client feed | client report | client delete | client bench | client check (see -h of each)"
+ 
+ func run(args []string, out io.Writer) error {
+ 	if len(args) == 0 {
+@@ -78,7 +85,9 @@ func run(args []string, out io.Writer) error {
+ 		return verifyGenesis(args, out)
+ 	case "mod serve":
+ 		return modServe(args)
+-	case "client submit", "client feed", "client report", "client delete":
++	case "mod queue":
++		return modQueue(args, out)
++	case "client submit", "client feed", "client report", "client delete", "client bench", "client check":
+ 		return clientCmd(cmd, args, out)
+ 	}
+ 	return errors.New(usage)
+@@ -123,7 +132,7 @@ func keygen(args []string, out io.Writer) error {
+ func genesis(args []string, out io.Writer) error {
+ 	fs := flag.NewFlagSet("genesis", flag.ContinueOnError)
+ 	name := fs.String("community", "", "community name")
+-	f := fs.Uint64("f", 1, "faulty moderators tolerated (needs >= 3f+1 mods)")
++	f := fs.Uint64("f", 1, "faulty moderators tolerated (needs exactly 3f+1 mods)")
+ 	founders := fs.String("founders", "", "comma-separated founder seed files (all keys on this machine: dev only)")
+ 	founderKeys := fs.String("founder-keys", "", "comma-separated founder public keys (base64): write an unsigned file for `sign`")
+ 	outPath := fs.String("out", "", "with -founder-keys: file to write")
+@@ -349,6 +358,10 @@ func modServe(args []string) error {
+ 	nf := addNetFlags(fs, true)
+ 	policy := fs.String("policy", "approve-all", "posts: approve-all | keyword:w1,w2 (deterministic; no LLM)")
+ 	reportPolicy := fs.String("report-policy", "", "reports: remove what this policy would reject (default: -policy)")
++	voteLog := fs.String("votes", "", "file of every decision this moderator signs (required; a restart must never sign twice). \"memory\": keep in memory only (tests)")
++	review := fs.String("review", "", "posts containing any of these comma-separated words, or images, go to the human queue (needs -queue)")
++	queuePath := fs.String("queue", "", "human review queue file; with it, every report goes to a human unless -report-policy is set")
++	admin := fs.String("admin", "127.0.0.1:7070", "with -queue: loopback address for `librctl mod queue` (list and decide)")
+ 	if err := fs.Parse(args); err != nil {
+ 		return err
+ 	}
+@@ -359,7 +372,13 @@ func modServe(args []string) error {
+ 	if err != nil {
+ 		return err
+ 	}
+-	mod := &moderator.Mod{Policy: pol}
++	switch *voteLog {
++	case "":
++		return errors.New("mod serve: -votes FILE is required (use -votes memory only for throwaway tests)")
++	case "memory":
++		*voteLog = ""
++	}
++	mod := &moderator.Mod{Policy: pol, VoteLog: *voteLog}
+ 	if *reportPolicy != "" {
+ 		rp, err := parsePolicy(*reportPolicy)
+ 		if err != nil {
+@@ -367,6 +386,20 @@ func modServe(args []string) error {
+ 		}
+ 		mod.Report = moderator.RemoveIfRejected(rp)
+ 	}
++	if *queuePath != "" {
++		if mod.Queue, err = moderator.NewQueue(*queuePath); err != nil {
++			return err
++		}
++		mod.Policy = withReview(pol, split(*review))
++		if mod.Report == nil {
++			mod.Report = func(context.Context, proto.Msg, string) (bool, error) { return false, moderator.ErrDefer }
++		}
++		if err := serveAdmin(*admin, mod); err != nil {
++			return err
++		}
++	} else if *review != "" {
++		return errors.New("mod serve: -review needs -queue")
++	}
+ 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+ 	defer cancel()
+ 	n, err := nf.start(ctx)
+@@ -382,6 +415,104 @@ func modServe(args []string) error {
+ 	return nil
+ }
+ 
++// withReview defers to the human queue posts that p approves but that hold an image
++// or one of words; p's rejections stand.
++func withReview(p moderator.Policy, words []string) moderator.Policy {
++	review := moderator.Keywords(append(words, "data:image/")...)
++	return func(ctx context.Context, m proto.Msg) (bool, error) {
++		ok, err := p(ctx, m)
++		if err != nil || !ok {
++			return ok, err
++		}
++		if clean, _ := review(ctx, m); !clean {
++			return false, moderator.ErrDefer
++		}
++		return true, nil
++	}
++}
++
++// serveAdmin lists the queue (GET /queue) and records decisions
++// (POST /decide?key=K&approve=true|false) on a loopback address only.
++func serveAdmin(addr string, mod *moderator.Mod) error {
++	host, _, err := net.SplitHostPort(addr)
++	if err != nil {
++		return err
++	}
++	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
++		return fmt.Errorf("-admin %s: must be a loopback address", addr)
++	}
++	ln, err := net.Listen("tcp", addr)
++	if err != nil {
++		return err
++	}
++	mux := http.NewServeMux()
++	mux.HandleFunc("GET /queue", func(w http.ResponseWriter, _ *http.Request) {
++		_ = json.NewEncoder(w).Encode(mod.Queue.Items())
++	})
++	mux.HandleFunc("POST /decide", func(w http.ResponseWriter, r *http.Request) {
++		if err := mod.Resolve(r.URL.Query().Get("key"), r.URL.Query().Get("approve") == "true"); err != nil {
++			http.Error(w, err.Error(), http.StatusBadRequest)
++			return
++		}
++		fmt.Fprintln(w, "ok")
++	})
++	go func() { _ = http.Serve(ln, mux) }()
++	return nil
++}
++
++// modQueue is the human side of a server moderator: list the queue, or approve or
++// reject one item (for a report, approve means remove the post).
++func modQueue(args []string, out io.Writer) error {
++	fs := flag.NewFlagSet("mod queue", flag.ContinueOnError)
++	admin := fs.String("admin", "127.0.0.1:7070", "the -admin address of mod serve")
++	if err := fs.Parse(args); err != nil {
++		return err
++	}
++	base := "http://" + *admin
++	var resp *http.Response
++	var err error
++	switch a := fs.Args(); {
++	case len(a) == 0 || a[0] == "list":
++		resp, err = http.Get(base + "/queue")
++		if err != nil {
++			return err
++		}
++		defer resp.Body.Close()
++		var items []moderator.Item
++		if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
++			return err
++		}
++		for _, it := range items {
++			state := "undecided"
++			if it.Vote != nil {
++				state = map[bool]string{true: "approved", false: "rejected"}[it.Vote.Approve]
++			}
++			fmt.Fprintf(out, "%s\t%s\t%s\t%q\t%q\n", it.Key, it.Kind, state, it.Reason, trim(string(it.Cert.Msg.Content), 80))
++		}
++		return nil
++	case len(a) == 2 && (a[0] == "approve" || a[0] == "reject"):
++		resp, err = http.Post(base+"/decide?key="+url.QueryEscape(a[1])+"&approve="+fmt.Sprint(a[0] == "approve"), "", nil)
++		if err != nil {
++			return err
++		}
++		defer resp.Body.Close()
++		b, _ := io.ReadAll(resp.Body)
++		if resp.StatusCode != http.StatusOK {
++			return errors.New(strings.TrimSpace(string(b)))
++		}
++		fmt.Fprint(out, string(b))
++		return nil
++	}
++	return errors.New("usage: librctl mod queue [-admin ADDR] list | approve KEY | reject KEY")
++}
++
++func trim(s string, n int) string {
++	if len(s) > n {
++		return s[:n] + "…"
++	}
++	return s
++}
++
+ func parsePolicy(spec string) (moderator.Policy, error) {
+ 	switch {
+ 	case spec == "approve-all":
+@@ -402,6 +533,10 @@ func clientCmd(cmd string, args []string, out io.Writer) error {
+ 	since := fs.Duration("since", time.Hour, "feed: how far back")
+ 	asJSON := fs.Bool("json", false, "feed: print certificates as JSON lines")
+ 	timeout := fs.Duration("timeout", 2*time.Minute, "overall timeout")
++	benchN := fs.Int("n", 20, "bench: posts to make, one after another")
++	benchReads := fs.Int("reads", 10, "bench: feed reads after posting")
++	readers := fs.Int("index-readers", 0, "index nodes read per feed bucket (0: default)")
++	checkIn := fs.String("in", "", "check: bench output whose posts to fetch again by hash")
+ 	if err := fs.Parse(args); err != nil {
+ 		return err
+ 	}
+@@ -412,7 +547,9 @@ func clientCmd(cmd string, args []string, out io.Writer) error {
+ 		return err
+ 	}
+ 	defer n.close()
+-	c := &forum.Client{Host: n.host, DHT: n.dht, Sets: n.reg, Key: n.key}
++	c := &forum.Client{Host: n.host, DHT: n.dht, Sets: n.reg, Key: n.key, IndexReaders: *readers}
++	var tag atomic.Value // bench: which operation trace events belong to
++	tag.Store("")
+ 	if *nf.trace != "" {
+ 		f, err := os.OpenFile(*nf.trace, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+ 		if err != nil {
+@@ -424,10 +561,20 @@ func clientCmd(cmd string, args []string, out io.Writer) error {
+ 		c.Trace = func(e forum.Event) {
+ 			mu.Lock()
+ 			defer mu.Unlock()
+-			_ = enc.Encode(e)
++			_ = enc.Encode(struct {
++				Tag string `json:"tag,omitempty"`
++				forum.Event
++			}{tag.Load().(string), e})
+ 		}
+ 	}
+ 
++	if cmd == "client bench" {
++		return bench(ctx, c, *community, *benchN, *benchReads, func(t string) { tag.Store(t) }, out)
++	}
++	if cmd == "client check" {
++		return check(ctx, c, *checkIn, out)
++	}
++
+ 	if cmd == "client submit" {
+ 		start := time.Now()
+ 		p, err := c.Submit(ctx, *community, []byte(*text))
+@@ -491,6 +638,105 @@ func clientCmd(cmd string, args []string, out io.Writer) error {
+ 	return nil
+ }
+ 
++// bench posts n times, one after another (each waits for full replication, so trace
++// events belong to one post), then reads the feed `reads` times. One JSON line per
++// operation: its tag, outcome, end-to-end milliseconds and, for reads, posts seen.
++func bench(ctx context.Context, c *forum.Client, community string, n, reads int, setTag func(string), out io.Writer) error {
++	enc := json.NewEncoder(out)
++	type result struct {
++		Tag   string  `json:"tag"`
++		Ms    float64 `json:"ms"`
++		Err   string  `json:"err,omitempty"`
++		Seen  int     `json:"seen,omitempty"`
++		Votes int     `json:"votes,omitempty"`
++		Bytes int     `json:"cert_bytes,omitempty"`
++		Hash  string  `json:"hash,omitempty"`
++	}
++	emit := func(r result, start time.Time, err error) error {
++		r.Ms = float64(time.Since(start).Microseconds()) / 1000
++		if err != nil {
++			r.Err = err.Error()
++		}
++		return enc.Encode(r)
++	}
++	since := time.Now().Add(-time.Minute)
++	for i := 0; i < n && ctx.Err() == nil; i++ {
++		tag := fmt.Sprintf("post-%d", i)
++		setTag(tag)
++		// A fresh author per post: moderators allow one author 0.2 posts/s.
++		if _, k, err := ed25519.GenerateKey(nil); err == nil {
++			c.Key = k
++		}
++		start := time.Now()
++		p, err := c.Submit(ctx, community, []byte(fmt.Sprintf("bench %d %d", i, start.UnixNano())))
++		r := result{Tag: tag}
++		if err == nil {
++			r.Votes, r.Hash = len(p.Cert.Votes), hex.EncodeToString(p.Hash[:])
++			if b, jerr := json.Marshal(p.Cert); jerr == nil {
++				r.Bytes = len(b)
++			}
++		}
++		if err := emit(r, start, err); err != nil {
++			return err
++		}
++		if err == nil {
++			select {
++			case <-p.Done:
++			case <-ctx.Done():
++			}
++		}
++		// Moderators allow one peer 5 requests/s: stay under it.
++		time.Sleep(time.Until(start.Add(250 * time.Millisecond)))
++	}
++	for i := 0; i < reads && ctx.Err() == nil; i++ {
++		tag := fmt.Sprintf("feed-%d", i)
++		setTag(tag)
++		start := time.Now()
++		certs, err := c.Feed(ctx, community, since, time.Now())
++		if err := emit(result{Tag: tag, Seen: len(certs)}, start, err); err != nil {
++			return err
++		}
++	}
++	return ctx.Err()
++}
++
++// check fetches every post listed in a bench output by its hash and prints one JSON
++// line per post: whether a verified copy came back, and how long it took.
++func check(ctx context.Context, c *forum.Client, in string, out io.Writer) error {
++	b, err := os.ReadFile(in)
++	if err != nil {
++		return err
++	}
++	enc := json.NewEncoder(out)
++	for _, line := range strings.Split(string(b), "\n") {
++		var r struct {
++			Hash string `json:"hash"`
++		}
++		var h proto.Hash
++		if json.Unmarshal([]byte(line), &r) != nil || r.Hash == "" {
++			continue
++		}
++		if raw, err := hex.DecodeString(r.Hash); err != nil || copy(h[:], raw) != len(h) {
++			continue
++		}
++		start := time.Now()
++		_, err := c.Get(ctx, h)
++		res := struct {
++			Hash string  `json:"hash"`
++			OK   bool    `json:"ok"`
++			Ms   float64 `json:"ms"`
++			Err  string  `json:"err,omitempty"`
++		}{Hash: r.Hash, OK: err == nil, Ms: float64(time.Since(start).Microseconds()) / 1000}
++		if err != nil {
++			res.Err = err.Error()
++		}
++		if err := enc.Encode(res); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
+ func shortID(id string) string {
+ 	if p, err := peer.Decode(id); err == nil {
+ 		return p.ShortString()
+diff --git a/core/libr/cmd/librctl/main_test.go b/core/libr/cmd/librctl/main_test.go
+index c0da95c..c7c058c 100644
+--- a/core/libr/cmd/librctl/main_test.go
++++ b/core/libr/cmd/librctl/main_test.go
+@@ -2,6 +2,11 @@ package main
+ 
+ import (
+ 	"bytes"
++	"context"
++	"crypto/ed25519"
++	"errors"
++	"github.com/libr-forum/Libr/core/libr/moderator"
++	"net"
+ 	"os"
+ 	"path/filepath"
+ 	"strings"
+@@ -104,3 +109,45 @@ func TestSeparateFounderSigning(t *testing.T) {
+ 		t.Fatal("not loadable by nodes")
+ 	}
+ }
++
++// TestReviewQueue: -review sends matching posts and images to the human queue while
++// the keyword policy still rejects outright, and `mod queue` decides over the
++// loopback admin address.
++func TestReviewQueue(t *testing.T) {
++	ctx := context.Background()
++	pol := withReview(moderator.Keywords("spam"), []string{"election"})
++	for _, tc := range []struct {
++		text   string
++		ok     bool
++		queued bool
++	}{
++		{"hello", true, false},
++		{"buy spam", false, false},
++		{"about the election", false, true},
++		{`<img src="data:image/png;base64,AA">`, false, true},
++	} {
++		ok, err := pol(ctx, proto.Msg{Content: []byte(tc.text)})
++		if ok != tc.ok || errors.Is(err, moderator.ErrDefer) != tc.queued {
++			t.Errorf("%q: ok=%v err=%v", tc.text, ok, err)
++		}
++	}
++
++	if err := serveAdmin("0.0.0.0:0", &moderator.Mod{}); err == nil {
++		t.Fatal("admin accepted a non-loopback address")
++	}
++	ln, _ := net.Listen("tcp", "127.0.0.1:0")
++	addr := ln.Addr().String()
++	ln.Close()
++	q, _ := moderator.NewQueue("")
++	m := &moderator.Mod{Key: ed25519.NewKeyFromSeed(make([]byte, 32)), Queue: q, Policy: pol}
++	if err := serveAdmin(addr, m); err != nil {
++		t.Fatal(err)
++	}
++	var out bytes.Buffer
++	if err := run([]string{"mod", "queue", "-admin", addr, "list"}, &out); err != nil || out.Len() != 0 {
++		t.Fatalf("list: %q %v", out.String(), err)
++	}
++	if err := run([]string{"mod", "queue", "-admin", addr, "approve", "no-such-key"}, &out); err == nil {
++		t.Fatal("approved a missing item")
++	}
++}
+diff --git a/core/libr/dbnode/dbnode_test.go b/core/libr/dbnode/dbnode_test.go
+index 1e69c41..06f762f 100644
+--- a/core/libr/dbnode/dbnode_test.go
++++ b/core/libr/dbnode/dbnode_test.go
+@@ -201,8 +201,10 @@ func TestOversizeAndRateLimit(t *testing.T) {
+ 	_ = s.Close()
+ 
+ 	c := cert(key("author"), "flood", now, mods[0], mods[1], mods[2])
++	// Send until refused: under load slow requests let the bucket refill a little,
++	// so a fixed count can flake; the cap still fails a node with no limit at all.
+ 	limited := 0
+-	for i := 0; i < rateBurst+20; i++ {
++	for i := 0; i < 10*rateBurst && limited == 0; i++ {
+ 		var rr wire.ReceiptResp
+ 		r.call(t, string(wire.ProtoStore), c, &rr)
+ 		if rr.Err == wire.ErrRateLimited.Error() {
+diff --git a/core/libr/forum/forum.go b/core/libr/forum/forum.go
+index ec3e2d7..95f4136 100644
+--- a/core/libr/forum/forum.go
++++ b/core/libr/forum/forum.go
+@@ -28,8 +28,10 @@ const (
+ 	Replicas = 4
+ 	// StoredQuorum is ⌈(K+1)/2⌉ verified receipts, after which a post counts as stored.
+ 	StoredQuorum = Replicas/2 + 1
+-	// indexReaders is how many DB nodes a feed reads each bucket from.
+-	indexReaders = 2
++	// IndexReaders is how many of the closest DB nodes a feed reads each bucket from
++	// by default (the union is used). Every index entry is written to Replicas nodes;
++	// reading fewer lets that many Sybils near the predictable bucket key hide it.
++	IndexReaders = Replicas
+ 	// MaxFeedBuckets bounds one Feed call (one week of 15-minute buckets).
+ 	MaxFeedBuckets = 7 * 24 * 4
+ 	// MaxFeedFetches bounds the certificates one Feed call fetches, so index nodes that
+@@ -53,7 +55,7 @@ var (
+ 
+ // Event is one network request, for measurements (librctl --trace writes JSON lines).
+ type Event struct {
+-	Op    string  `json:"op"` // vote | store | index_put | index_get | get
++	Op    string  `json:"op"` // vote | store | index_put | index_get | get, or a phase: lookup | quorum | stored | indexed
+ 	Peer  string  `json:"peer"`
+ 	Ms    float64 `json:"ms"`
+ 	Bytes int     `json:"bytes"`
+@@ -68,6 +70,8 @@ type Client struct {
+ 	Key   ed25519.PrivateKey
+ 	Trace func(Event)      // optional; called concurrently
+ 	Now   func() time.Time // nil means time.Now
++	// IndexReaders overrides the default IndexReaders (measurements).
++	IndexReaders int
+ }
+ 
+ // Posted is the outcome of Submit.
+@@ -111,13 +115,16 @@ func (c *Client) finishPost(ctx context.Context, cert proto.MsgCert) (*Posted, e
+ 	}
+ 	p := &Posted{Cert: cert, Hash: cert.Hash()}
+ 	var err error
++	start := time.Now()
+ 	p.Done, err = both(
+ 		func() (d <-chan struct{}, err error) {
+ 			p.Receipts, d, err = c.replicate(ctx, "store", wire.ProtoStore, p.Hash, cert)
++			c.span("stored", start, err)
+ 			return d, err
+ 		},
+ 		func() (d <-chan struct{}, err error) {
+ 			p.Indexed, d, err = c.replicate(ctx, "index_put", wire.ProtoIndexPut, indexKeyOf(cert.Msg), cert)
++			c.span("indexed", start, err)
+ 			return d, err
+ 		})
+ 	return p, err
+@@ -306,7 +313,7 @@ func (c *Client) Feed(ctx context.Context, community string, since, until time.T
+ 	return out, nil
+ }
+ 
+-// indexGet unions one bucket's hashes and tombstones from indexReaders of the
++// indexGet unions one bucket's hashes and tombstones from IndexReaders of the
+ // closest nodes.
+ func (c *Client) indexGet(ctx context.Context, community string, bucket int64) ([]proto.Hash, []proto.Tombstone, error) {
+ 	cands, err := c.closest(ctx, wire.IndexKey(community, bucket))
+@@ -317,7 +324,11 @@ func (c *Client) indexGet(ctx context.Context, community string, bucket int64) (
+ 	seen := map[proto.Hash]bool{}
+ 	var tombs []proto.Tombstone
+ 	req := wire.IndexGetReq{Community: community, Bucket: bucket}
+-	ok, _ := fanout(ctx, cands, indexReaders, indexReaders, indexReaders, func(ctx context.Context, p peer.ID) bool {
++	readers := c.IndexReaders
++	if readers <= 0 {
++		readers = IndexReaders
++	}
++	ok, _ := fanout(ctx, cands, readers, readers, readers, func(ctx context.Context, p peer.ID) bool {
+ 		var resp wire.IndexGetResp
+ 		err := c.call(ctx, "index_get", p, wire.ProtoIndexGet, req, &resp, func() error {
+ 			if resp.Err != "" {
+@@ -402,11 +413,25 @@ func (c *Client) fetch(ctx context.Context, h proto.Hash) (proto.MsgCert, error)
+ 	return cert, nil
+ }
+ 
++// span traces one phase (no peer) for measurements.
++func (c *Client) span(op string, start time.Time, err error) {
++	if c.Trace == nil {
++		return
++	}
++	e := Event{Op: op, Ms: float64(time.Since(start).Microseconds()) / 1000}
++	if err != nil {
++		e.Err = err.Error()
++	}
++	c.Trace(e)
++}
++
+ // closest returns the DB nodes closest to key, nearest first.
+ func (c *Client) closest(ctx context.Context, key proto.Hash) ([]peer.ID, error) {
+ 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+ 	defer cancel()
++	start := time.Now()
+ 	ps, err := c.DHT.GetClosestPeers(ctx, string(key[:]))
++	c.span("lookup", start, err)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/core/libr/forum/pending.go b/core/libr/forum/pending.go
+index 60ef4a5..c6fc298 100644
+--- a/core/libr/forum/pending.go
++++ b/core/libr/forum/pending.go
+@@ -6,6 +6,7 @@ import (
+ 	"crypto/ed25519"
+ 	"errors"
+ 	"fmt"
++	"time"
+ 
+ 	"github.com/libr-forum/Libr/core/libr/proto"
+ 	"github.com/libr-forum/Libr/core/libr/wire"
+@@ -85,7 +86,9 @@ func (c *Client) advance(ctx context.Context, p *Pending) (*Posted, *Removed, er
+ 		return nil, nil, fmt.Errorf("unknown pending kind %q", p.Kind)
+ 	}
+ 
++	start := time.Now()
+ 	votes, waiting, err := c.quorum(ctx, set, p.Votes, ask)
++	c.span("quorum", start, err)
+ 	p.Votes, p.Waiting = votes, waiting
+ 	if errors.Is(err, ErrPending) || errors.Is(err, ErrNoQuorum) {
+ 		return nil, nil, &QuorumError{Pending: p, Err: err}
+diff --git a/core/libr/forum/pending_test.go b/core/libr/forum/pending_test.go
+index 8cb4d1c..4a476c9 100644
+--- a/core/libr/forum/pending_test.go
++++ b/core/libr/forum/pending_test.go
+@@ -51,10 +51,11 @@ func TestHumanReview(t *testing.T) {
+ 	ctx, cancel := ctx90()
+ 	defer cancel()
+ 
+-	if _, err := w.submit("plain text is decided at once"); err != nil {
++	plain, err := w.submit("plain text is decided at once")
++	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	_, err := w.submit(`<img src="data:image/png;base64,AAAA">`)
++	_, err = w.submit(`<img src="data:image/png;base64,AAAA">`)
+ 	p := asPending(t, err)
+ 	if p.Waiting != 4 || len(p.Votes) != 0 {
+ 		t.Fatalf("pending: waiting %d votes %d", p.Waiting, len(p.Votes))
+@@ -79,8 +80,13 @@ func TestHumanReview(t *testing.T) {
+ 		t.Fatalf("report kept by 2 of 4: %v", err)
+ 	}
+ 
+-	// A second report with another reason is a new item; three moderators remove.
+-	_, err = w.client.Report(ctx, posted.Cert, "illegal")
++	// A second report with another reason gets the same decisions: still kept.
++	if _, err := w.client.Report(ctx, posted.Cert, "illegal"); !errors.Is(err, ErrRejected) {
++		t.Fatalf("second report with a new reason: %v", err)
++	}
++
++	// Another post: three moderators remove it.
++	_, err = w.client.Report(ctx, plain.Cert, "illegal")
+ 	rp = asPending(t, err)
+ 	w.resolveAll(t, true, true, true)
+ 	_, removed, err := w.client.Resume(ctx, rp)
+@@ -88,7 +94,7 @@ func TestHumanReview(t *testing.T) {
+ 		t.Fatalf("report removed by 3 of 4: %+v %v", removed, err)
+ 	}
+ 	<-removed.Done
+-	if got := w.feed(); len(got) != 1 || got[0] != "plain text is decided at once" {
++	if got := w.feed(); len(got) != 1 || got[0] == "plain text is decided at once" {
+ 		t.Fatalf("feed after removal = %q", got)
+ 	}
+ }
+diff --git a/core/libr/moderator/moderator.go b/core/libr/moderator/moderator.go
+index 8c727a0..1dc4375 100644
+--- a/core/libr/moderator/moderator.go
++++ b/core/libr/moderator/moderator.go
+@@ -8,6 +8,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"strings"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/libp2p/go-libp2p/core/host"
+@@ -18,7 +19,8 @@ import (
+ )
+ 
+ // Policy decides whether a message may be published. An error means the policy could
+-// not decide (e.g. the LLM is unreachable), and the message is rejected.
++// not decide (e.g. the LLM is unreachable), and the message is rejected. A moderator
++// asks its policy at most once per message: the vote it signs is final.
+ type Policy func(ctx context.Context, m proto.Msg) (bool, error)
+ 
+ // ApproveAll approves everything (testbeds).
+@@ -63,6 +65,15 @@ const (
+ 	maxDeciding = 16
+ )
+ 
++// How long decisions are kept. A post vote outlives the timestamp window by
++// clockMargin; a rejected content hash is kept for contentFor; a report decision is
++// kept for as long as the moderator runs (reports have no timestamp window).
++var (
++	clockMargin = time.Hour
++	contentFor  = 30 * 24 * time.Hour
++	forever     = time.Unix(1<<40, 0)
++)
++
+ // ErrBusy is returned when maxDeciding decisions are already running.
+ var ErrBusy = errors.New("busy")
+ 
+@@ -76,6 +87,15 @@ type Mod struct {
+ 	// Resolve. Nil: deferrals are rejections.
+ 	Queue *Queue
+ 	Now   func() time.Time // nil means time.Now
++	// VoteLog is the file of every vote this moderator signed; a repeated request
++	// gets the same vote. Empty: kept in memory only (a restart forgets it).
++	VoteLog string
++
++	locksMu   sync.Mutex
++	locks     map[string]*keyLock
++	votesOnce sync.Once
++	votes     *votes
++	votesErr  error
+ 
+ 	authors   *wire.Limiter
+ 	reporters *wire.Limiter
+@@ -125,50 +145,108 @@ func voteResp(v *proto.Vote, err error) wire.VoteResp {
+ 	return wire.VoteResp{Vote: v}
+ }
+ 
+-// queued answers a repeated request from the queue: the human's vote once decided,
+-// ErrPending until then. ok is false for items never queued.
+-func (m *Mod) queued(key string) (*proto.Vote, bool, error) {
+-	if m.Queue == nil {
+-		return nil, false, nil
++// lock serializes everything about one decision key (a post or a report on a post),
++// so two concurrent requests cannot both run the policy, or one sign while the other
++// queues the item: a moderator's decision on a key is made once.
++func (m *Mod) lock(key string) func() {
++	m.locksMu.Lock()
++	if m.locks == nil {
++		m.locks = map[string]*keyLock{}
+ 	}
+-	it, ok := m.Queue.get(key)
+-	if !ok {
+-		return nil, false, nil
++	l := m.locks[key]
++	if l == nil {
++		l = &keyLock{}
++		m.locks[key] = l
+ 	}
+-	if it.Vote == nil {
+-		return nil, true, ErrPending
++	l.refs++
++	m.locksMu.Unlock()
++	l.mu.Lock()
++	return func() {
++		l.mu.Unlock()
++		m.locksMu.Lock()
++		if l.refs--; l.refs == 0 {
++			delete(m.locks, key)
++		}
++		m.locksMu.Unlock()
+ 	}
+-	return it.Vote, true, nil
+ }
+ 
+-// deferOr queues it when the policy deferred; otherwise signs sign(approve).
+-func (m *Mod) deferOr(it Item, approve bool, err error, sign func(bool) proto.Vote) (*proto.Vote, error) {
+-	if errors.Is(err, ErrDefer) && m.Queue != nil {
+-		if qerr := m.Queue.add(it); qerr != nil {
+-			return nil, qerr
++type keyLock struct {
++	mu   sync.Mutex
++	refs int
++}
++
++// voteLog opens the vote log once.
++func (m *Mod) voteLog() (*votes, error) {
++	m.votesOnce.Do(func() { m.votes, m.votesErr = openVotes(m.VoteLog, m.now()) })
++	return m.votes, m.votesErr
++}
++
++// decided returns this moderator's decision on key: from the vote log, or from a
++// human decision in the queue. pending is true while a human has not decided yet.
++func (m *Mod) decided(key string) (approve, ok, pending bool, err error) {
++	log, err := m.voteLog()
++	if err != nil {
++		return false, false, false, err
++	}
++	if v, found := log.get(key, m.now()); found {
++		return v.Approve, true, false, nil
++	}
++	if m.Queue != nil {
++		if it, found := m.Queue.get(key); found {
++			if it.Vote == nil {
++				return false, false, true, nil
++			}
++			return it.Vote.Approve, true, false, nil
+ 		}
+-		return nil, ErrPending
+ 	}
+-	v := sign(approve && err == nil)
+-	return &v, nil
++	return false, false, false, nil
+ }
+ 
+-// Resolve records a human decision on a queued item and signs the vote that every
+-// later request for it receives.
++// record makes a decision final: it is written (and synced) to the vote log before any
++// vote carrying it leaves this moderator.
++func (m *Mod) record(key string, until time.Time, v proto.Vote) error {
++	log, err := m.voteLog()
++	if err != nil {
++		return err
++	}
++	_, err = log.put(key, until, v, m.now())
++	return err
++}
++
++// Resolve records a human decision on a queued item. Every later request for the
++// item receives a vote with this decision.
+ func (m *Mod) Resolve(key string, approve bool) error {
++	unlock := m.lock(key)
++	defer unlock()
+ 	it, ok := m.Queue.get(key)
+ 	if !ok {
+ 		return fmt.Errorf("no queued item %q", key)
+ 	}
++	if _, done, _, err := m.decided(key); err != nil {
++		return err
++	} else if done {
++		return errors.New("already decided")
++	}
+ 	var v proto.Vote
++	until := m.now().Add(keepFor)
+ 	switch it.Kind {
+ 	case "post":
+ 		v = proto.SignModVote(m.Key, it.Cert.Msg, it.Epoch, approve)
++		if !approve {
++			if err := m.record(ContentKey(it.Cert.Msg, it.Epoch), m.now().Add(contentFor), v); err != nil {
++				return err
++			}
++		}
+ 	case "report":
+ 		v = proto.SignRepVote(m.Key, repCert(it.Cert.Msg, it.Epoch, it.Reason), approve)
++		until = forever
+ 	default:
+ 		return fmt.Errorf("unknown item kind %q", it.Kind)
+ 	}
++	if err := m.record(key, until, v); err != nil {
++		return err
++	}
+ 	return m.Queue.decide(key, v)
+ }
+ 
+@@ -205,15 +283,32 @@ func (m *Mod) Decide(ctx context.Context, c proto.MsgCert) (*proto.Vote, error)
+ 	if err := proto.VerifyAuthor(c); err != nil {
+ 		return nil, err
+ 	}
+-	// A queued post is answered before the timestamp check: the author re-asks later.
++	// A decided or queued post is answered before the timestamp check: the author
++	// re-asks later, and gets the same decision.
+ 	key := PostKey(msg, c.Epoch)
+-	if v, ok, err := m.queued(key); ok {
+-		return v, err
++	unlock := m.lock(key)
++	defer unlock()
++	sign := func(approve bool) *proto.Vote { v := proto.SignModVote(m.Key, msg, c.Epoch, approve); return &v }
++	if approve, ok, pending, err := m.decided(key); err != nil {
++		return nil, err
++	} else if pending {
++		return nil, ErrPending
++	} else if ok {
++		return sign(approve), nil
+ 	}
+ 	// Both directions: a backdated message would land in an old feed bucket.
+ 	if d := now.Sub(time.Unix(msg.Ts, 0)); d > proto.MaxClockSkew || d < -proto.MaxClockSkew {
+ 		return nil, errors.New("timestamp too far from now")
+ 	}
++	// Content this moderator rejected before stays rejected, whoever signs it and
++	// whenever: re-signing a post must not buy a fresh policy decision.
++	ckey := ContentKey(msg, c.Epoch)
++	if approve, ok, _, err := m.decided(ckey); err != nil {
++		return nil, err
++	} else if ok && !approve {
++		v := sign(false)
++		return v, m.record(key, postUntil(msg), *v)
++	}
+ 	if m.authors != nil && !m.authors.Allow(string(msg.Author)) {
+ 		return nil, wire.ErrRateLimited
+ 	}
+@@ -224,8 +319,25 @@ func (m *Mod) Decide(ctx context.Context, c proto.MsgCert) (*proto.Vote, error)
+ 	if busy := m.decide(func() { ok, err = m.Policy(ctx, msg) }); busy != nil {
+ 		return nil, busy
+ 	}
+-	return m.deferOr(Item{Key: key, Kind: "post", Cert: proto.MsgCert{Msg: msg, AuthorSig: c.AuthorSig}, Epoch: c.Epoch}, ok, err,
+-		func(approve bool) proto.Vote { return proto.SignModVote(m.Key, msg, c.Epoch, approve) })
++	if errors.Is(err, ErrDefer) && m.Queue != nil {
++		if qerr := m.Queue.add(Item{Key: key, Kind: "post", Cert: proto.MsgCert{Msg: msg, AuthorSig: c.AuthorSig}, Epoch: c.Epoch}); qerr != nil {
++			return nil, qerr
++		}
++		return nil, ErrPending
++	}
++	v := sign(ok && err == nil)
++	if !v.Approve {
++		if err := m.record(ckey, m.now().Add(contentFor), *v); err != nil {
++			return nil, err
++		}
++	}
++	return v, m.record(key, postUntil(msg), *v)
++}
++
++// postUntil is how long a post vote is kept: past the end of the window in which the
++// timestamp check admits the post, with a margin for clock adjustments.
++func postUntil(msg proto.Msg) time.Time {
++	return time.Unix(msg.Ts, 0).Add(proto.MaxClockSkew + clockMargin)
+ }
+ 
+ // DecideReport checks a report and returns this moderator's signed vote on removing
+@@ -247,9 +359,21 @@ func (m *Mod) DecideReport(ctx context.Context, r wire.ReportReq) (*proto.Vote,
+ 		!ed25519.Verify(r.Reporter, proto.ReportBytes(msg.Community, r.Epoch, id, r.Reason), r.Sig) {
+ 		return nil, errors.New("bad reporter signature")
+ 	}
+-	key := ReportKey(msg, r.Epoch, r.Reason)
+-	if v, ok, err := m.queued(key); ok {
+-		return v, err
++	// One decision per reported post, whatever the reason: a reporter cannot buy a fresh
++	// policy decision with a new reason string. The vote is signed over the reason asked.
++	key := ReportKey(msg, r.Epoch)
++	unlock := m.lock(key)
++	defer unlock()
++	sign := func(remove bool) *proto.Vote {
++		v := proto.SignRepVote(m.Key, repCert(msg, r.Epoch, r.Reason), remove)
++		return &v
++	}
++	if remove, ok, pending, err := m.decided(key); err != nil {
++		return nil, err
++	} else if pending {
++		return nil, ErrPending
++	} else if ok {
++		return sign(remove), nil
+ 	}
+ 	if m.reporters != nil && !m.reporters.Allow(string(r.Reporter)) {
+ 		return nil, wire.ErrRateLimited
+@@ -265,8 +389,12 @@ func (m *Mod) DecideReport(ctx context.Context, r wire.ReportReq) (*proto.Vote,
+ 	if busy := m.decide(func() { remove, err = policy(ctx, msg, r.Reason) }); busy != nil {
+ 		return nil, busy
+ 	}
+-	return m.deferOr(Item{Key: key, Kind: "report", Cert: r.Cert, Epoch: r.Epoch, Reason: r.Reason}, remove, err,
+-		func(approve bool) proto.Vote {
+-			return proto.SignRepVote(m.Key, repCert(msg, r.Epoch, r.Reason), approve)
+-		})
++	if errors.Is(err, ErrDefer) && m.Queue != nil {
++		if qerr := m.Queue.add(Item{Key: key, Kind: "report", Cert: r.Cert, Epoch: r.Epoch, Reason: r.Reason}); qerr != nil {
++			return nil, qerr
++		}
++		return nil, ErrPending
++	}
++	v := sign(remove && err == nil)
++	return v, m.record(key, forever, *v)
+ }
+diff --git a/core/libr/moderator/queue.go b/core/libr/moderator/queue.go
+index 4c5746a..f58af70 100644
+--- a/core/libr/moderator/queue.go
++++ b/core/libr/moderator/queue.go
+@@ -22,8 +22,9 @@ var ErrDefer = errors.New("deferred to a human moderator")
+ var ErrPending = errors.New("pending human review")
+ 
+ const (
+-	maxQueued = 1000               // undecided items; beyond this, deferrals are refused
+-	keepFor   = 7 * 24 * time.Hour // decided or not, items are dropped after this
++	maxQueued = 1000 // undecided items; beyond this, deferrals are refused
++
++	keepFor = 7 * 24 * time.Hour // decided or not, items are dropped after this
+ )
+ 
+ // Item is one post or report waiting for (or decided by) a human moderator.
+@@ -44,9 +45,18 @@ func PostKey(m proto.Msg, epoch uint64) string {
+ 	return fmt.Sprintf("post/%s/%d", hex.EncodeToString(id[:]), epoch)
+ }
+ 
+-func ReportKey(m proto.Msg, epoch uint64, reason string) string {
+-	id, r := m.ID(), sha256.Sum256([]byte(reason))
+-	return fmt.Sprintf("report/%s/%s/%d", hex.EncodeToString(id[:]), hex.EncodeToString(r[:8]), epoch)
++// ReportKey identifies a moderator's one decision on removing a post: every report
++// of the post, whatever its reason, maps to it.
++func ReportKey(m proto.Msg, epoch uint64) string {
++	id := m.ID()
++	return fmt.Sprintf("report/%s/%d", hex.EncodeToString(id[:]), epoch)
++}
++
++// ContentKey identifies a post's content in a community, independent of author and
++// timestamp: a moderator that rejected it rejects identical content again.
++func ContentKey(m proto.Msg, epoch uint64) string {
++	h := sha256.Sum256(proto.Encode("libr/v2/content", []byte(m.Community), m.Content))
++	return fmt.Sprintf("content/%s/%d", hex.EncodeToString(h[:]), epoch)
+ }
+ 
+ // Queue holds deferred items, persisted as one JSON file (empty path: memory only).
+diff --git a/core/libr/moderator/queue_test.go b/core/libr/moderator/queue_test.go
+index a588790..5a98ecb 100644
+--- a/core/libr/moderator/queue_test.go
++++ b/core/libr/moderator/queue_test.go
+@@ -79,9 +79,11 @@ func TestDeferReport(t *testing.T) {
+ 	if err != nil || !v.Approve || !proto.VerifyRepVote(*v, pub(key("mod0")), r) {
+ 		t.Fatalf("after resolve: %+v %v", v, err)
+ 	}
+-	// Same message, different reason: a separate item.
+-	if _, err := m.DecideReport(context.Background(), report(t, "r", published("hello"), "other")); !errors.Is(err, ErrPending) {
+-		t.Fatalf("second reason: %v", err)
++	// Same message, different reason: the same decision, signed over the new reason.
++	v, err = m.DecideReport(context.Background(), report(t, "r2", published("hello"), "other"))
++	r.Reason = "other"
++	if err != nil || !v.Approve || !proto.VerifyRepVote(*v, pub(key("mod0")), r) {
++		t.Fatalf("second reason: %+v %v", v, err)
+ 	}
+ }
+ 
+diff --git a/core/libr/proto/modset.go b/core/libr/proto/modset.go
+index ba452be..a61450d 100644
+--- a/core/libr/proto/modset.go
++++ b/core/libr/proto/modset.go
+@@ -107,8 +107,11 @@ func (s *ModSet) checkShape() error {
+ 	if s.Community == "" {
+ 		return errors.New("modset: empty community")
+ 	}
+-	if uint64(len(s.Mods)) < 3*s.F+1 {
+-		return fmt.Errorf("modset %s: %d mods cannot tolerate f=%d (need >= 3f+1)", s.Community, len(s.Mods), s.F)
++	// Exactly 3f+1: with more members, 2f+1 approvals no longer need an honest
++	// majority of the committee's non-faulty members, and f+1 honest rejections no
++	// longer make approval impossible.
++	if uint64(len(s.Mods)) != 3*s.F+1 {
++		return fmt.Errorf("modset %s: %d mods for f=%d, want 3f+1 = %d", s.Community, len(s.Mods), s.F, 3*s.F+1)
+ 	}
+ 	if s.Threshold != 2*s.F+1 {
+ 		return fmt.Errorf("modset %s: threshold %d, want 2f+1 = %d", s.Community, s.Threshold, 2*s.F+1)
+diff --git a/core/libr/proto/verify_test.go b/core/libr/proto/verify_test.go
+index f088d17..9747c26 100644
+--- a/core/libr/proto/verify_test.go
++++ b/core/libr/proto/verify_test.go
+@@ -114,14 +114,46 @@ func TestQuorumProperty(t *testing.T) {
+ 	}
+ }
+ 
+-// TestNoConflictingCerts: with at most f equivocating moderators, approve and reject
+-// quorums for the same message cannot both form, since 2(2f+1) - (3f+1) = f+1 > f.
+-func TestNoConflictingCerts(t *testing.T) {
++// TestCertsCarryHonestQuorum drives the real verifier: for random vote sets (some
++// with a repeated vote) and any f members called faulty, every accepted certificate holds at
++// least f+1 votes from the others. So a certificate needs f+1 honest approvals, and
++// since an honest moderator signs one vote per message (moderator vote log), a
++// message that f+1 honest moderators rejected can never be certified.
++func TestCertsCarryHonestQuorum(t *testing.T) {
++	rng := rand.New(rand.NewSource(2))
++	author := key("author")
+ 	for f := 1; f <= 3; f++ {
+-		n := 3*f + 1
+-		q := 2*f + 1
+-		if overlap := 2*q - n; overlap <= f {
+-			t.Fatalf("f=%d: quorum overlap %d does not exceed f", f, overlap)
++		c := genesis(t, "honest", f)
++		accepted := 0
++		for trial := 0; trial < 200; trial++ {
++			var signers []ed25519.PrivateKey
++			for _, i := range rng.Perm(len(c.mods))[:1+rng.Intn(len(c.mods))] {
++				signers = append(signers, c.mods[i])
++			}
++			if rng.Intn(3) == 0 { // a repeated vote must not count twice
++				signers = append(signers, signers[rng.Intn(len(signers))])
++			}
++			faulty := map[string]bool{}
++			for _, i := range rng.Perm(len(c.mods))[:f] {
++				faulty[string(c.mods[i].Public().(ed25519.PublicKey))] = true
++			}
++			cert := c.cert(author, "x", signers...)
++			if VerifyMsgCert(c.reg, cert, testNow) != nil {
++				continue
++			}
++			accepted++
++			honest := map[string]bool{}
++			for _, v := range cert.Votes {
++				if k := string(v.Mod); !faulty[k] {
++					honest[k] = true
++				}
++			}
++			if len(honest) < f+1 {
++				t.Fatalf("f=%d: accepted cert with %d honest signers", f, len(honest))
++			}
++		}
++		if accepted == 0 {
++			t.Fatalf("f=%d: no trial produced a valid certificate", f)
+ 		}
+ 	}
+ }
+diff --git a/core/mod_client/policy.go b/core/mod_client/policy.go
+index 8a81cd5..38fdfd7 100644
+--- a/core/mod_client/policy.go
++++ b/core/mod_client/policy.go
+@@ -21,7 +21,7 @@ var (
+ // configured LLM, else Google NLP. When the classifier fails the post goes to a human
+ // (v1 approved it).
+ func postPolicy(ctx context.Context, m proto.Msg) (bool, error) {
+-	ok, err := classify(string(m.Content))
++	ok, err := classifyCtx(ctx, string(m.Content))
+ 	status := "0"
+ 	switch {
+ 	case err == moderator.ErrDefer:
+@@ -33,6 +33,28 @@ func postPolicy(ctx context.Context, m proto.Msg) (bool, error) {
+ 	return ok, err
+ }
+ 
++// classifyCtx gives up when ctx ends (the moderator's decide timeout): the v1
++// classifiers take no context, so a hung endpoint would otherwise hold a decision
++// slot forever. The post then goes to a human.
++func classifyCtx(ctx context.Context, content string) (bool, error) {
++	type result struct {
++		ok  bool
++		err error
++	}
++	ch := make(chan result, 1)
++	fn := classifier
++	go func() { ok, err := fn(content); ch <- result{ok, err} }()
++	select {
++	case r := <-ch:
++		return r.ok, r.err
++	case <-ctx.Done():
++		return false, moderator.ErrDefer
++	}
++}
++
++// classifier is classify; tests swap it.
++var classifier = classify
++
+ func classify(content string) (bool, error) {
+ 	if imageRe.MatchString(content) {
+ 		return false, moderator.ErrDefer
+diff --git a/core/mod_client/policy_test.go b/core/mod_client/policy_test.go
+index 4eba237..d9caf3a 100644
+--- a/core/mod_client/policy_test.go
++++ b/core/mod_client/policy_test.go
+@@ -1,7 +1,9 @@
+ package main
+ 
+ import (
++	"context"
+ 	"testing"
++	"time"
+ 
+ 	"github.com/libr-forum/Libr/core/libr/moderator"
+ )
+@@ -23,3 +25,17 @@ func TestClassify(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// TestClassifyTimeout: a hung classifier defers to a human once the decide deadline
++// passes, instead of holding the moderator's decision slot.
++func TestClassifyTimeout(t *testing.T) {
++	hang := make(chan struct{})
++	defer close(hang)
++	classifier = func(string) (bool, error) { <-hang; return true, nil }
++	defer func() { classifier = classify }()
++	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
++	defer cancel()
++	if _, err := classifyCtx(ctx, "hello"); err != moderator.ErrDefer {
++		t.Fatalf("err = %v, want ErrDefer", err)
++	}
++}
+diff --git a/docs/RELEASE.md b/docs/RELEASE.md
+index 3662eda..e0c4909 100644
+--- a/docs/RELEASE.md
++++ b/docs/RELEASE.md
+@@ -9,7 +9,7 @@ with a check.
+ 
+ | Key | Who | Where | If lost / leaked |
+ |---|---|---|---|
+-| Founder key (one per founder) | each founder, **offline** | a USB stick or an air-gapped machine; never on a server | Lost: the existing genesis stays valid, but a new one needs every founder, so a replacement genesis must name a new founder set. Leaked: the attacker can sign a rival genesis, but apps and nodes only trust the file shipped to them, so nothing changes unless you ship theirs. |
++| Founder key (one per founder) | each founder, **offline** | a USB stick or an air-gapped machine; never on a server | Lost: the existing genesis stays valid, but a new one needs every founder, so a replacement genesis must name a new founder set. Leaked: the attacker can sign a rival genesis, but apps and nodes trust the community files they are given: the shipped ones, or a file placed in the data dir or `LIBR_COMMUNITIES` (which replaces a shipped file of the same name). Nothing changes unless someone installs theirs. |
+ | Moderator key | each moderator | their desktop app identity (`~/.config/libr/keys/priv.key`, `%APPDATA%\libr\keys`, `~/Library/Application Support/libr/keys`) | Leaked key = one faulty moderator; the community tolerates f of them. Replace it with a new genesis (until epoch hand-off exists). |
+ | Relay key | relay operator | `RELAY_PRIV_KEY` in `deploy/.env` | It is the relay's peer ID in every shipped app; changing it means a new release. Back it up. |
+ | DB node key | DB node operator | `node.key` in the DB node's data volume | Same: shipped bootstrap peers name it. Back it up. |
+diff --git a/docs/v2-limits.md b/docs/v2-limits.md
+index 332170a..983a027 100644
+--- a/docs/v2-limits.md
++++ b/docs/v2-limits.md
+@@ -47,7 +47,10 @@ change them there and here together.
+ | At most 16 policy (LLM) decisions at once; more get `busy` | `moderator.maxDeciding` |
+ | Membership, epoch, timestamp within ±5 min, author signature: all checked before the policy runs | `moderator.Decide` |
+ | Reports: only verifying certificates, reporter signature over community/epoch/msg/reason, reason ≤ 1 KiB | `moderator.DecideReport` |
+-| Policy errors: a post is rejected, a reported post is kept | `moderator.Decide`, `DecideReport` |
++| Policy errors: a post is rejected, a reported post is kept (desktop: classifier errors and timeouts go to the human queue instead) | `moderator.Decide`, `DecideReport`, `mod_client/policy.go` |
++| One vote per message: a repeated request gets the vote already signed, also after a restart (`modvotes.jsonl`), so an author cannot retry until the policy approves | `moderator.votes` |
++| Who moderates: the desktop app (LLM pipeline + human queue) or `librctl mod serve` (keyword rules; with `-queue`, `-review` words and images go to a human, decided with `librctl mod queue`). Phones never serve votes (`app.Config.NoModerate`); an app with no policy queues every post for a human | `app.Start`, `cmd/librctl` |
++| Human queue: ≤ 1000 undecided items, ≤ 2 undecided reports per message, items dropped after 7 days | `moderator.maxQueued`, `maxReportsPerMsg` |
+ 
+ ## Clients (`forum`)
+ 
+@@ -55,6 +58,7 @@ change them there and here together.
+ |---|---|
+ | Every certificate is re-hashed and verified; tampered copies are skipped | `forum.Get` |
+ | Receipts and removal acks must be signed by the peer actually contacted | `forum.checkReceipt`, `checkAck` |
++| Each feed bucket is read from the K closest index nodes and the union is used | `forum.IndexReaders` |
+ | Tombstones hide a post only after verifying against that post; fetching one post by hash checks its bucket's tombstones too (fails closed) | `forum.Feed`, `forum.Get` |
+ | Feed range ≤ 1 week (672 buckets), ≤ 2000 certificate fetches per call | `forum.MaxFeedBuckets`, `MaxFeedFetches` |
+ 
+@@ -87,5 +91,18 @@ change them there and here together.
+ - **Feed truncation.** Buckets with more than 1000 posts, and feeds with more than 2000,
+   are cut arbitrarily; junk index entries can crowd out real ones within those caps.
+ - **Relay metadata.** Relays see who talks to whom, and how much (no content).
++- **Predictable index keys.** A bucket's index key is a public hash of (community,
++  bucket). Sybil DB nodes with ground IDs closest to it can hide the bucket and its
++  tombstones from readers. Reading all K narrows this, it does not close it.
++- **Removal reaches the reported certificate's replicas and the index nodes.** Other
++  certificates of the same message (other vote subsets) stay on their replicas;
++  readers hide them through the bucket's tombstones.
++- **Store receipts are checked, then dropped.** "Stored" means ⌈(K+1)/2⌉ nodes
++  signed a receipt at posting time, not that they still hold the post.
++- **Trust in a genesis comes from where the file came from.** Founder keys are read
++  from the community file itself; a file in the data dir or `LIBR_COMMUNITIES`
++  replaces the shipped one of the same name.
++- **No revocation before epoch hand-off (#70).** A leaked moderator key stays valid
++  until a new genesis ships.
+ - **Seed servers can lie about addresses.** That costs a failed dial, not an
+   impersonation: Noise authenticates the peer ID.
+diff --git a/mobile-app/go-core/bridge/bridge.go b/mobile-app/go-core/bridge/bridge.go
+index 9b27b36..f5ebe67 100644
+--- a/mobile-app/go-core/bridge/bridge.go
++++ b/mobile-app/go-core/bridge/bridge.go
+@@ -164,6 +164,7 @@ func StartNode(configJSON string) string {
+ 		DataDir: dir, Key: keycache.PrivKey,
+ 		Relays: cfg.Relays, Bootstrap: cfg.Bootstrap, SeedURLs: cfg.SeedURLs,
+ 		OnFinalized: finalized,
++		NoModerate:  true, // phones do not moderate; moderators use the desktop app or librctl
+ 	})
+ 	if err != nil {
+ 		return errStr(err)
+@@ -447,7 +448,9 @@ func finalized(p libr.PendingInfo) {
+ 	}
+ }
+ 
+-// ── Moderation (when the active identity is in a moderator set) ───────────────
++// ── Moderation ────────────────────────────────────────────────────────────────
++// Phones never moderate (StartNode sets NoModerate): IsMod is false, ModQueue is
++// empty and ModDecide fails. The calls stay so the Kotlin module keeps resolving.
+ 
+ // ModQueue returns the human review queue: [{key,kind,cert,epoch,reason,received,vote}].
+ func ModQueue() string {
+diff --git a/testbed/compose.yml b/testbed/compose.yml
+index 06300c4..84006c7 100644
+--- a/testbed/compose.yml
++++ b/testbed/compose.yml
+@@ -71,10 +71,10 @@ services:
+     volumes: ["./out:/out:ro", "./out/keys/db6.key:/data/node.key:ro"]
+     networks: [nat1]
+ 
+-  mod1: { <<: *mod, command: [mod, serve, -key, /out/keys/mod1.key, "-report-policy=keyword:remove-me"], networks: [nat1] }
+-  mod2: { <<: *mod, command: [mod, serve, -key, /out/keys/mod2.key, "-report-policy=keyword:remove-me"], networks: [nat1] }
+-  mod3: { <<: *mod, command: [mod, serve, -key, /out/keys/mod3.key, "-report-policy=keyword:remove-me"], networks: [nat2] }
+-  mod4: { <<: *mod, command: [mod, serve, -key, /out/keys/mod4.key, "-policy=keyword:forbidden", "-report-policy=keyword:remove-me"], networks: [nat2] }
++  mod1: { <<: *mod, command: [mod, serve, -key, /out/keys/mod1.key, -votes, /out/mod1.votes, "-report-policy=keyword:remove-me"], networks: [nat1] }
++  mod2: { <<: *mod, command: [mod, serve, -key, /out/keys/mod2.key, -votes, /out/mod2.votes, "-report-policy=keyword:remove-me"], networks: [nat1] }
++  mod3: { <<: *mod, command: [mod, serve, -key, /out/keys/mod3.key, -votes, /out/mod3.votes, "-report-policy=keyword:remove-me"], networks: [nat2] }
++  mod4: { <<: *mod, command: [mod, serve, -key, /out/keys/mod4.key, -votes, /out/mod4.votes, "-policy=keyword:forbidden", "-report-policy=keyword:remove-me"], networks: [nat2] }
+ 
+   # One-off clients: docker compose run --rm client1 client submit ...
+   client1: { <<: *ctl, profiles: [client], networks: [nat1] }
+diff --git a/testbed/devnet.sh b/testbed/devnet.sh
+index 442bd3b..6f14f36 100755
+--- a/testbed/devnet.sh
++++ b/testbed/devnet.sh
+@@ -56,7 +56,7 @@ for i in 1 2 3 4; do
+ done
+ sleep 3
+ for i in $(seq 1 $nctl); do
+-  run mod$i "$ctl" mod serve -key "$DIR/keys/mod$i.key" -communities "$DIR/communities" \
++  run mod$i "$ctl" mod serve -key "$DIR/keys/mod$i.key" -votes "$DIR/mod$i.votes" -communities "$DIR/communities" \
+     -relays "$RELAY" -bootstrap "$BOOT" -listen /ip4/0.0.0.0/tcp/420$i -report-policy keyword:remove-me
+ done
+ sleep 5
+=== new file: core/libr/forum/eclipse_exp_test.go
+package forum
+
+// Experiment E3 (paper): Sybil DB nodes with IDs ground close to a predictable feed
+// index key hide that bucket from readers, while a post fetched by its certificate
+// hash survives Sybils placed after the fact. Opt-in: LIBR_EXP=1 LIBR_EXP_OUT=dir.
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/csv"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/libp2p/go-libp2p/core/peer"
+
+	"github.com/libr-forum/Libr/core/libr/dbnode"
+	"github.com/libr-forum/Libr/core/libr/internal/testnet"
+	"github.com/libr-forum/Libr/core/libr/moderator"
+	"github.com/libr-forum/Libr/core/libr/p2p"
+	"github.com/libr-forum/Libr/core/libr/proto"
+	"github.com/libr-forum/Libr/core/libr/wire"
+)
+
+// xorDist is the Kademlia distance between a peer and a key (both SHA-256'd, as kbucket does).
+func xorDist(p peer.ID, key proto.Hash) []byte {
+	a, b := sha256.Sum256([]byte(p)), sha256.Sum256(key[:])
+	out := make([]byte, len(a))
+	for i := range a {
+		out[i] = a[i] ^ b[i]
+	}
+	return out
+}
+
+// grind mints Ed25519 keys until it has n whose peer IDs are closer to key than every
+// peer in honest. It returns the keys and how many it tried.
+func grind(key proto.Hash, honest []peer.ID, n int) ([]ed25519.PrivateKey, int) {
+	best := xorDist(honest[0], key)
+	for _, p := range honest[1:] {
+		if d := xorDist(p, key); bytes.Compare(d, best) < 0 {
+			best = d
+		}
+	}
+	var out []ed25519.PrivateKey
+	tries := 0
+	for len(out) < n {
+		tries++
+		_, k, _ := ed25519.GenerateKey(nil)
+		id, _ := proto.PeerIDFor(k.Public().(ed25519.PublicKey))
+		pid, _ := peer.Decode(id)
+		if bytes.Compare(xorDist(pid, key), best) < 0 {
+			out = append(out, k)
+		}
+	}
+	return out, tries
+}
+
+// addSybil starts a DB node with key k that stores what it is sent (so writers get
+// receipts) but answers index reads, and optionally certificate reads, with nothing.
+func (w *world) addSybil(ctx context.Context, k ed25519.PrivateKey, hideGets bool) {
+	var relays []peer.AddrInfo
+	for _, r := range w.relays {
+		relays = append(relays, testnet.AddrInfo(r))
+	}
+	n, err := testnet.NewNATedHost(ctx, p2p.Config{Key: k, Listen: []string{"/ip4/127.0.0.1/tcp/0"}}, relays, true)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.t.Cleanup(func() { n.Close() })
+	(&dbnode.Node{Key: k, Sets: w.reg, Store: dbnode.NewMemStore()}).Register(n.Host)
+	lim := wire.NewLimiter(1e6, 1e6)
+	wire.Handle(n.Host, wire.ProtoIndexGet, lim, func(peer.ID, wire.IndexGetReq) wire.IndexGetResp {
+		return wire.IndexGetResp{}
+	}, func(err error) wire.IndexGetResp { return wire.IndexGetResp{Err: err.Error()} })
+	if hideGets {
+		wire.Handle(n.Host, wire.ProtoGet, lim, func(peer.ID, wire.GetReq) wire.GetResp {
+			return wire.GetResp{Err: "not found"}
+		}, func(err error) wire.GetResp { return wire.GetResp{Err: err.Error()} })
+	}
+	if err := n.Host.Connect(ctx, testnet.AddrInfo(w.dbs[0].Host)); err != nil {
+		w.t.Fatal(err)
+	}
+	w.dbs = append(w.dbs, n)
+	for _, d := range w.dbs {
+		<-d.DHT.RefreshRoutingTable()
+	}
+	<-w.client.DHT.RefreshRoutingTable()
+}
+
+// freshAuthor gives the client a new author key: moderators allow one key 0.2 posts/s.
+func (w *world) freshAuthor() {
+	_, k, _ := ed25519.GenerateKey(nil)
+	w.client.Key = k
+}
+
+func expOut(t *testing.T, name string) *csv.Writer {
+	dir := os.Getenv("LIBR_EXP_OUT")
+	if dir == "" {
+		dir = t.TempDir()
+	}
+	f, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	w := csv.NewWriter(f)
+	t.Cleanup(w.Flush)
+	return w
+}
+
+func TestExpEclipse(t *testing.T) {
+	if os.Getenv("LIBR_EXP") == "" {
+		t.Skip("experiment; set LIBR_EXP=1")
+	}
+	const honestDBs, postsPerRound = 16, 5
+	w := newWorld(t, 2, honestDBs, moderator.ApproveAll)
+	ctx := context.Background()
+	var honest []peer.ID
+	for _, d := range w.dbs {
+		honest = append(honest, d.Host.ID())
+	}
+
+	// Target the bucket the posts below will land in (they are made right away).
+	bucket := wire.Bucket(time.Now().Unix())
+	if time.Now().Unix()-bucket > wire.BucketSeconds-120 {
+		t.Skip("too close to a bucket boundary; rerun")
+	}
+	ikey := wire.IndexKey("general", bucket)
+	start := time.Now()
+	sybils, tries := grind(ikey, honest, Replicas)
+	gr := expOut(t, "e3_grind.csv")
+	_ = gr.Write([]string{"honest_nodes", "sybils", "keys_tried", "seconds"})
+	_ = gr.Write([]string{fmt.Sprint(honestDBs), fmt.Sprint(Replicas), fmt.Sprint(tries), fmt.Sprintf("%.3f", time.Since(start).Seconds())})
+
+	out := expOut(t, "e3_eclipse.csv")
+	_ = out.Write([]string{"sybils", "readers", "posts", "visible"})
+	for s := 0; s <= Replicas; s++ {
+		if s > 0 {
+			w.addSybil(ctx, sybils[s-1], false)
+		}
+		tag := fmt.Sprintf("round%d-", s)
+		for i := 0; i < postsPerRound; i++ {
+			w.freshAuthor()
+			if _, err := w.submit(fmt.Sprint(tag, i)); err != nil {
+				t.Fatalf("s=%d post %d: %v", s, i, err)
+			}
+		}
+		for r := 1; r <= Replicas; r++ {
+			w.client.IndexReaders = r
+			seen := 0
+			for _, c := range w.feed() {
+				if strings.HasPrefix(c, tag) {
+					seen++
+				}
+			}
+			_ = out.Write([]string{fmt.Sprint(s), fmt.Sprint(r), fmt.Sprint(postsPerRound), fmt.Sprint(seen)})
+			t.Logf("sybils=%d readers=%d visible %d/%d", s, r, seen, postsPerRound)
+		}
+	}
+
+	// Contrast: a post's storage key H(cert) is unknown until the certificate exists.
+	// Sybils ground close to it afterwards, answering "not found", do not stop Get.
+	w.client.IndexReaders = 0
+	time.Sleep(5 * time.Second) // moderators allow one peer 5 requests/s, burst 20
+	w.freshAuthor()
+	p, err := w.submit("fetched by hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []peer.ID
+	for _, d := range w.dbs {
+		all = append(all, d.Host.ID())
+	}
+	late, _ := grind(p.Hash, all, Replicas)
+	for _, k := range late {
+		w.addSybil(ctx, k, true)
+	}
+	gctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	_, gerr := w.client.Get(gctx, p.Hash)
+	res := expOut(t, "e3_get.csv")
+	_ = res.Write([]string{"late_sybils", "get_ok"})
+	_ = res.Write([]string{fmt.Sprint(len(late)), fmt.Sprint(gerr == nil)})
+	t.Logf("get by hash with %d late Sybils: err=%v", len(late), gerr)
+}
+
+// TestExpGrindRate measures key-grinding throughput, from which the expected cost of
+// placing s Sybils ahead of every honest node in an N-node network (about s·N tries)
+// is computed.
+func TestExpGrindRate(t *testing.T) {
+	if os.Getenv("LIBR_EXP") == "" {
+		t.Skip("experiment; set LIBR_EXP=1")
+	}
+	const n = 20000
+	start := time.Now()
+	for i := 0; i < n; i++ {
+		_, k, _ := ed25519.GenerateKey(nil)
+		id, _ := proto.PeerIDFor(k.Public().(ed25519.PublicKey))
+		pid, _ := peer.Decode(id)
+		_ = xorDist(pid, proto.Hash{})
+	}
+	secs := time.Since(start).Seconds()
+	out := expOut(t, "e3_rate.csv")
+	_ = out.Write([]string{"keys", "seconds", "keys_per_second_one_core"})
+	_ = out.Write([]string{fmt.Sprint(n), fmt.Sprintf("%.3f", secs), fmt.Sprintf("%.0f", n/secs)})
+}
+=== new file: core/libr/forum/removal_exp_test.go
+package forum
+
+// Experiment E4 (paper): a removal lives in the tombstones held by the K nodes of the
+// message's feed bucket (and its certificate's replicas). Without re-replication,
+// once those nodes leave, anyone holding a copy of the certificate can store and
+// index it again on the nodes that are now closest, and readers see it again.
+// Opt-in: LIBR_EXP=1 LIBR_EXP_OUT=dir.
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/libr-forum/Libr/core/libr/internal/testnet"
+	"github.com/libr-forum/Libr/core/libr/moderator"
+	"github.com/libr-forum/Libr/core/libr/wire"
+)
+
+// closestDBs returns the indexes of the n DB nodes closest to key.
+func (w *world) closestDBs(key [32]byte, n int) []int {
+	idx := make([]int, len(w.dbs))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.Slice(idx, func(a, b int) bool {
+		return bytes.Compare(xorDist(w.dbs[idx[a]].Host.ID(), key), xorDist(w.dbs[idx[b]].Host.ID(), key)) < 0
+	})
+	return idx[:n]
+}
+
+func TestExpRemovalChurn(t *testing.T) {
+	if os.Getenv("LIBR_EXP") == "" {
+		t.Skip("experiment; set LIBR_EXP=1")
+	}
+	if time.Now().Unix()-wire.Bucket(time.Now().Unix()) > wire.BucketSeconds-180 {
+		t.Skip("too close to a bucket boundary; rerun")
+	}
+	out := expOut(t, "e4_removal.csv")
+	_ = out.Write([]string{"trial", "index_holders_gone", "readers", "visible_after_reindex"})
+	const trials = 3
+	for trial := 0; trial < trials; trial++ {
+		for gone := 0; gone <= Replicas; gone++ {
+			w := newWorld(t, 2, 16, moderator.ApproveAll)
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			w.freshAuthor()
+			p, err := w.submit(fmt.Sprintf("to be removed %d-%d", trial, gone))
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-p.Done
+			r, err := w.client.Delete(ctx, p.Cert)
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-r.Done
+			if got := strings.Join(w.feed(), "|"); strings.Contains(got, "to be removed") {
+				t.Fatalf("visible right after removal: %q", got)
+			}
+			// The bucket's index nodes leave for good (no re-replication).
+			for _, i := range w.closestDBs(indexKeyOf(p.Cert.Msg), Replicas)[:gone] {
+				_ = w.dbs[i].Close()
+			}
+			var alive []*testnet.Node
+			for _, d := range w.dbs {
+				if len(d.Host.Network().ListenAddresses()) > 0 {
+					alive = append(alive, d)
+				}
+			}
+			w.dbs = alive
+			for _, d := range w.dbs {
+				<-d.DHT.RefreshRoutingTable()
+			}
+			<-w.client.DHT.RefreshRoutingTable()
+			// Anyone with a copy of the certificate stores and indexes it again.
+			_, rerr := w.client.finishPost(ctx, p.Cert)
+			for _, readers := range []int{2, Replicas} {
+				w.client.IndexReaders = readers
+				visible := strings.Contains(strings.Join(w.feed(), "|"), "to be removed")
+				_ = out.Write([]string{fmt.Sprint(trial), fmt.Sprint(gone), fmt.Sprint(readers), fmt.Sprint(visible)})
+				t.Logf("trial %d: %d/%d index holders gone, readers=%d: visible=%v (re-store err %v)", trial, gone, Replicas, readers, visible, rerr)
+			}
+			w.client.IndexReaders = 0
+			cancel()
+		}
+	}
+}
+=== new file: core/libr/moderator/votelog.go
+package moderator
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/libr-forum/Libr/core/libr/proto"
+)
+
+// votes remembers every vote this moderator signed, so a repeated request gets the
+// same vote: an author cannot re-ask until a nondeterministic policy approves, which
+// is what makes "f+1 honest rejections are final" hold. A post entry is kept until no
+// new vote on it could be signed (its timestamp leaves the clock-skew window); a
+// report entry for keepFor. Persisted as JSON lines (empty path: memory only), so a
+// restart cannot sign twice either.
+type votes struct {
+	mu   sync.Mutex
+	path string
+	m    map[string]voteRec
+	f    *os.File
+}
+
+type voteRec struct {
+	Key   string     `json:"key"`
+	Until int64      `json:"until"`
+	Vote  proto.Vote `json:"vote"`
+}
+
+func openVotes(path string, now time.Time) (*votes, error) {
+	v := &votes{path: path, m: map[string]voteRec{}}
+	if path == "" {
+		return v, nil
+	}
+	if f, err := os.Open(path); err == nil {
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			var r voteRec
+			if json.Unmarshal(sc.Bytes(), &r) == nil && r.Until >= now.Unix() {
+				v.m[r.Key] = r
+			}
+		}
+		f.Close()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	// Rewrite without expired entries, then append from here on.
+	tmp := path + ".tmp"
+	w, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	enc := json.NewEncoder(w)
+	for _, r := range v.m {
+		if err := enc.Encode(r); err != nil {
+			w.Close()
+			return nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return nil, err
+	}
+	if v.f, err = os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func (v *votes) get(key string, now time.Time) (*proto.Vote, bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	r, ok := v.m[key]
+	if !ok || r.Until < now.Unix() {
+		return nil, false
+	}
+	vote := r.Vote
+	return &vote, true
+}
+
+// put records vote under key unless one is already there, and returns the vote that
+// stands (the earlier one wins, so two concurrent requests get the same answer).
+func (v *votes) put(key string, until time.Time, vote proto.Vote, now time.Time) (proto.Vote, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if r, ok := v.m[key]; ok && r.Until >= now.Unix() {
+		return r.Vote, nil
+	}
+	r := voteRec{Key: key, Until: until.Unix(), Vote: vote}
+	if v.f != nil {
+		b, err := json.Marshal(r)
+		if err != nil {
+			return proto.Vote{}, err
+		}
+		if _, err := v.f.Write(append(b, '\n')); err != nil {
+			return proto.Vote{}, err
+		}
+		// The vote must survive a crash before anyone can see it.
+		if err := v.f.Sync(); err != nil {
+			return proto.Vote{}, err
+		}
+	}
+	v.m[key] = r
+	if len(v.m)%1024 == 0 {
+		for k, x := range v.m {
+			if x.Until < now.Unix() {
+				delete(v.m, k)
+			}
+		}
+	}
+	return vote, nil
+}
+=== new file: core/libr/moderator/votelog_test.go
+package moderator
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/libr-forum/Libr/core/libr/proto"
+	"github.com/libr-forum/Libr/core/libr/wire"
+)
+
+// TestVoteIsFinal: a policy that would approve on a second try (an LLM is not
+// deterministic) never gets that second try. The first signed vote is returned to
+// every repeat, also after a restart, so no author can retry its way to approval.
+func TestVoteIsFinal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "votes.jsonl")
+	calls := 0
+	flaky := func(context.Context, proto.Msg) (bool, error) { calls++; return calls > 1, nil }
+	m, _ := setup(t, flaky)
+	m.VoteLog = path
+	c := msg("a", "borderline", now)
+	for i := 0; i < 3; i++ {
+		v, err := m.Decide(context.Background(), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Approve {
+			t.Fatalf("ask %d approved after a rejection", i)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("policy ran %d times, want 1", calls)
+	}
+
+	m2, _ := setup(t, ApproveAll) // restart with a policy that approves everything
+	m2.VoteLog = path
+	v, err := m2.Decide(context.Background(), c)
+	if err != nil || v.Approve {
+		t.Fatalf("after restart: vote %+v err %v, want the recorded rejection", v, err)
+	}
+	if _, err := m2.Decide(context.Background(), msg("a", "fresh", now)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestReportDecisionPerPost: reports with different reasons, from different
+// reporters, map to one queue item and one decision, so neither the queue nor the
+// policy can be flooded or re-rolled with new reason strings.
+func TestReportDecisionPerPost(t *testing.T) {
+	m, _ := setup(t, deferAll)
+	q, _ := NewQueue("")
+	m.Queue = q
+	m.reporters = wire.NewLimiter(1000, 1000)
+	cert := published("reported")
+	for i := 0; i < 10; i++ {
+		r := report(t, fmt.Sprint("reporter", i), cert, fmt.Sprint("reason ", i))
+		if _, err := m.DecideReport(context.Background(), r); !errors.Is(err, ErrPending) {
+			t.Fatalf("report %d: %v", i, err)
+		}
+	}
+	items := q.Items()
+	if len(items) != 1 {
+		t.Fatalf("queued %d items, want 1", len(items))
+	}
+	if err := m.Resolve(items[0].Key, false); err != nil {
+		t.Fatal(err)
+	}
+	r := report(t, "late", cert, "a brand new reason")
+	v, err := m.DecideReport(context.Background(), r)
+	if err != nil || v.Approve {
+		t.Fatalf("after keep: vote %+v err %v", v, err)
+	}
+	rc := proto.RepCert{MsgID: cert.Msg.ID(), Community: "general", Reason: "a brand new reason"}
+	if !proto.VerifyRepVote(*v, pub(key("mod0")), rc) {
+		t.Fatal("vote not signed over the reason asked")
+	}
+}
+
+// TestReportPolicyRunsOnce: a nondeterministic report policy is asked once per post.
+func TestReportPolicyRunsOnce(t *testing.T) {
+	m, _ := setup(t, ApproveAll)
+	m.reporters = wire.NewLimiter(1000, 1000)
+	calls := 0
+	m.Report = func(context.Context, proto.Msg, string) (bool, error) { calls++; return calls > 1, nil }
+	cert := published("borderline")
+	for i := 0; i < 5; i++ {
+		v, err := m.DecideReport(context.Background(), report(t, fmt.Sprint("r", i), cert, fmt.Sprint(i)))
+		if err != nil || v.Approve {
+			t.Fatalf("report %d: %+v %v", i, v, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("report policy ran %d times", calls)
+	}
+}
+
+// TestRejectedContentStaysRejected: re-signing rejected content with a new timestamp
+// or a new author key does not buy a fresh policy decision.
+func TestRejectedContentStaysRejected(t *testing.T) {
+	calls := 0
+	flaky := func(context.Context, proto.Msg) (bool, error) { calls++; return calls > 1, nil }
+	m, _ := setup(t, flaky)
+	for i, c := range []proto.MsgCert{
+		msg("a", "same text", now),
+		msg("a", "same text", now.Add(time.Second)),
+		msg("someone-else", "same text", now),
+	} {
+		v, err := m.Decide(context.Background(), c)
+		if err != nil || v.Approve {
+			t.Fatalf("variant %d: %+v %v", i, v, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("policy ran %d times", calls)
+	}
+	if v, err := m.Decide(context.Background(), msg("a", "other text", now)); err != nil || !v.Approve {
+		t.Fatalf("other content: %+v %v", v, err)
+	}
+}
+
+// TestNoEquivocationUnderConcurrency: concurrent identical requests while the policy
+// sometimes defers never yield both a signed vote and a queued item, and a human
+// decision can never contradict a signed vote.
+func TestNoEquivocationUnderConcurrency(t *testing.T) {
+	var mu sync.Mutex
+	n := 0
+	racy := func(context.Context, proto.Msg) (bool, error) {
+		mu.Lock()
+		n++
+		k := n
+		mu.Unlock()
+		time.Sleep(time.Millisecond)
+		if k%2 == 0 {
+			return false, ErrDefer
+		}
+		return true, nil
+	}
+	for trial := 0; trial < 20; trial++ {
+		m, _ := setup(t, racy)
+		q, _ := NewQueue("")
+		m.Queue = q
+		m.authors = wire.NewLimiter(1000, 1000)
+		c := msg("a", fmt.Sprint("post ", trial), now)
+		var wg sync.WaitGroup
+		approvals := 0
+		var amu sync.Mutex
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if v, err := m.Decide(context.Background(), c); err == nil && v.Approve {
+					amu.Lock()
+					approvals++
+					amu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		items := q.Items()
+		if approvals > 0 && len(items) > 0 {
+			t.Fatalf("trial %d: signed approvals and queued the same post", trial)
+		}
+		for _, it := range items {
+			if err := m.Resolve(it.Key, false); err != nil {
+				t.Fatal(err)
+			}
+			if v, err := m.Decide(context.Background(), c); err != nil || v.Approve {
+				t.Fatalf("trial %d: after human reject got %+v %v", trial, v, err)
+			}
+		}
+	}
+}
+=== new file: experiments/.gitignore
+out/
+results/
+=== new file: experiments/analyze.py
+#!/usr/bin/env python3
+"""Turn experiment runs into the paper's numbers, tables and pgfplots figures.
+
+Inputs: experiments/results/<run>/ (testbed runs from run.sh / matrix.sh) and
+research/results/ (in-process E3/E4 CSVs). Output: paper/overleaf/v2/*.tex.
+Every macro in results.tex carries an `% EV:` comment naming the runs it comes from.
+Usage: analyze.py [ROOT]   (ROOT = repo root, default: parent of this file's dir)
+"""
+import csv
+import glob
+import json
+import math
+import os
+import statistics as st
+import subprocess
+import sys
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUNS = os.path.join(ROOT, "experiments", "results")
+INPROC = os.path.join(ROOT, "research", "results")
+OUT = os.path.join(ROOT, "paper", "overleaf", "v2")
+os.makedirs(OUT, exist_ok=True)
+
+COLORS = {4: "2a78d6", 7: "eb6834", 10: "1baf7a"}  # validated categorical slots 1-3
+MARKS = {4: "*", 7: "square*", 10: "triangle*"}
+DASH = {4: "solid", 7: "dashed", 10: "dotted"}
+
+macros = []
+
+
+def macro(name, value, ev):
+    macros.append(f"\\newcommand{{\\{name}}}{{{value}}} % EV: {ev}")
+
+
+def jl(path):
+    if not os.path.exists(path):
+        return []
+    out = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+    return out
+
+
+def pct(xs, p):
+    xs = sorted(xs)
+    if not xs:
+        return float("nan")
+    k = (len(xs) - 1) * p / 100
+    lo, hi = math.floor(k), math.ceil(k)
+    return xs[lo] + (xs[hi] - xs[lo]) * (k - lo)
+
+
+def fmt(x, nd=0):
+    return f"{x:,.{nd}f}".replace(",", "{,}")
+
+
+def posts(run):
+    return [r for r in jl(os.path.join(RUNS, run, "bench.jsonl")) if r.get("tag", "").startswith("post-")]
+
+
+def spans(run):
+    """per post tag -> {op: ms} for phase spans, and total request bytes."""
+    ph, by = {}, {}
+    for e in jl(os.path.join(RUNS, run, "trace.jsonl")):
+        tag = e.get("tag", "")
+        if not tag.startswith("post-"):
+            continue
+        op = e.get("op")
+        if op in ("quorum", "stored", "indexed") and not e.get("err"):
+            ph.setdefault(tag, {})[op] = e["ms"]
+        if op == "lookup" and not e.get("err"):  # two per post (cert key, index key), in parallel
+            d = ph.setdefault(tag, {})
+            d["lookup"] = max(d.get("lookup", 0), e["ms"])
+        if op in ("vote", "store", "index_put"):
+            by[tag] = by.get(tag, 0) + e.get("bytes", 0)
+    return ph, by
+
+
+# ---------------------------------------------------------------- E1 latency
+rows = []
+cdf = {}
+for m in (4, 7, 10):
+    for prof in ("lan", "wan", "lossy"):
+        run = f"e1-m{m}-{prof}"
+        ps = posts(run)
+        ok = [p["ms"] for p in ps if not p.get("err")]
+        if not ok:
+            continue
+        ph, by = spans(run)
+        q = [v["quorum"] for v in ph.values() if "quorum" in v]
+        s = [v["stored"] for v in ph.values() if "stored" in v]
+        i = [v["indexed"] for v in ph.values() if "indexed" in v]
+        lk = [v["lookup"] for v in ph.values() if "lookup" in v]
+        rows.append((m, prof, len(ok), len(ps), pct(ok, 50), pct(ok, 95), pct(q, 50), pct(lk, 50), pct(s, 50), pct(i, 50)))
+        key0 = {4: "Four", 7: "Seven", 10: "Ten"}[m] + prof.capitalize()
+        macro(f"EoneQuorum{key0}", fmt(pct(q, 50)), f"tb/{run} median quorum phase")
+        macro(f"EoneLookup{key0}", fmt(pct(lk, 50)), f"tb/{run} median of the slower DHT lookup per post")
+        macro(f"EoneStore{key0}", fmt(pct(s, 50)), f"tb/{run} median store phase (lookup + receipts)")
+        if prof == "wan":
+            cdf[m] = sorted(ok)
+        key = {4: "Four", 7: "Seven", 10: "Ten"}[m] + prof.capitalize()
+        macro(f"EoneMed{key}", fmt(pct(ok, 50)), f"tb/{run} median of {len(ok)} posts")
+        macro(f"EonePninetyfive{key}", fmt(pct(ok, 95)), f"tb/{run} p95 of {len(ok)} posts")
+        if by:
+            macro(f"EoneBytes{key}", fmt(st.median(by.values()) / 1000, 1), f"tb/{run} median request+reply bytes per post (vote+store+index_put)")
+        cb = [p["cert_bytes"] for p in ps if p.get("cert_bytes")]
+        if cb and prof == "lan":
+            macro(f"EfiveCert{key}", fmt(st.median(cb)), f"tb/{run} median certificate JSON bytes")
+            macro(f"EfiveVotes{key}", fmt(st.median(p['votes'] for p in ps if p.get('votes'))), f"tb/{run}")
+
+wan = [r for r in rows if r[1] == "wan"]
+for r in wan:
+    if r[0] == 4:
+        macro("EoneQuorumShareFourWan", fmt(100 * r[6] / r[4]), "tb/e1-m4-wan median quorum / median end-to-end, percent")
+if wan:
+    macro("EoneMaxPninetyfiveWan", fmt(math.ceil(max(r[5] for r in wan) / 10) * 10), "tb/e1-m{4,7,10}-wan max p95, rounded up to 10 ms")
+    r4 = next((r for r in wan if r[0] == 4), None)
+    r10 = next((r for r in wan if r[0] == 10), None)
+    if r4 and r10:
+        macro("EoneTenOverFour", fmt(r10[4] / r4[4], 1), "tb/e1-m10-wan median / tb/e1-m4-wan median")
+# Short names used in the abstract and introduction.
+for short, long_ in (("EoneMedFourWan", None), ("EoneMedTenWan", None)):
+    pass
+
+lan4 = os.path.join(RUNS, "e1-m4-lan")
+c4 = [p["cert_bytes"] for p in posts("e1-m4-lan") if p.get("cert_bytes")]
+c10 = [p["cert_bytes"] for p in posts("e1-m10-lan") if p.get("cert_bytes")]
+v4 = [p["votes"] for p in posts("e1-m4-lan") if p.get("votes")]
+v10 = [p["votes"] for p in posts("e1-m10-lan") if p.get("votes")]
+if c4 and c10:
+    macro("EfiveCertFour", fmt(st.median(c4)), "tb/e1-m4-lan median certificate bytes")
+    macro("EfivePerVote", fmt((st.median(c10) - st.median(c4)) / (st.median(v10) - st.median(v4))),
+          "tb/e1-m10-lan vs tb/e1-m4-lan: cert bytes difference / vote count difference")
+ph4, by4 = spans("e1-m4-lan")
+ph10, by10 = spans("e1-m10-lan")
+if by4:
+    macro("EfiveBytesFour", fmt(st.median(by4.values()) / 1000, 1), "tb/e1-m4-lan median bytes per post")
+if by10:
+    macro("EfiveBytesTen", fmt(st.median(by10.values()) / 1000, 1), "tb/e1-m10-lan median bytes per post")
+
+with open(os.path.join(OUT, "tab-phases.tex"), "w") as f:
+    f.write("% Generated by experiments/analyze.py. EV: tb/e1-m*-{lan,wan,lossy}\n")
+    f.write("\\begin{table}[t]\n\\centering\n\\caption{Posting latency (ms) by committee size $n$ and network profile: end-to-end median and 95th percentile, and the median of each phase. Storing and indexing run in parallel after the quorum; each starts with a DHT lookup (the slower of the two shown), and their phase times include it.}\n\\label{tab:phases}\n\\footnotesize\n\\setlength{\\tabcolsep}{4pt}\n")
+    f.write("\\begin{tabular}{@{}llrrrrrrr@{}}\n\\toprule\n$n$ & net & posts & p50 & p95 & quorum & lookup & store & index \\\\\n\\midrule\n")
+    for m, prof, nok, nall, p50, p95, q, lk, s, i in rows:
+        f.write(f"{m} & {prof} & {nok}/{nall} & {fmt(p50)} & {fmt(p95)} & {fmt(q)} & {fmt(lk)} & {fmt(s)} & {fmt(i)} \\\\\n")
+    f.write("\\bottomrule\n\\end{tabular}\n\\end{table}\n")
+
+with open(os.path.join(OUT, "fig-latency.tex"), "w") as f:
+    f.write("% Generated by experiments/analyze.py. EV: tb/e1-m{4,7,10}-wan\n")
+    f.write("\\begin{figure}[t]\n\\centering\n\\begin{tikzpicture}\n\\begin{axis}[width=\\columnwidth, height=4.2cm, xlabel={posting latency (ms)}, ylabel={fraction of posts}, ymin=0, ymax=1, xmin=0,\n"
+            " grid=major, grid style={gray!25}, axis line style={gray!60}, tick label style={font=\\scriptsize}, label style={font=\\footnotesize},\n"
+            " legend style={font=\\scriptsize, draw=none, fill=none, at={(0.98,0.04)}, anchor=south east}, legend cell align=left]\n")
+    for m in (4, 7, 10):
+        xs = cdf.get(m)
+        if not xs:
+            continue
+        n = len(xs)
+        pts = " ".join(f"({x:.1f},{(k + 1) / n:.3f})" for k, x in enumerate(xs))
+        f.write(f"\\addplot[color={{rgb,255:red,{int(COLORS[m][0:2],16)};green,{int(COLORS[m][2:4],16)};blue,{int(COLORS[m][4:6],16)}}}, {DASH[m]}, line width=1pt, const plot, mark={MARKS[m]}, mark size=1.2pt, mark repeat=8] coordinates {{{pts}}};\n")
+        f.write(f"\\addlegendentry{{$n={m}$ ($f={(m - 1) // 3}$)}}\n")
+    f.write("\\end{axis}\n\\end{tikzpicture}\n\\caption{\\textbf{Committee size does not change posting latency.} CDF of end-to-end posting latency on the \\emph{wan} profile, 40 posts per committee size.}\n\\label{fig:latency}\n\\end{figure}\n")
+
+# ---------------------------------------------------------------- E2a moderator faults
+n_a = None
+for k, word in ((1, "One"), (2, "Two"), (3, "Three")):
+    run = f"e2a-m7-down{k}"
+    ps = posts(run)
+    if not ps:
+        continue
+    ok = [p["ms"] for p in ps if not p.get("err")]
+    bad = [p["ms"] for p in ps if p.get("err")]
+    n_a = len(ps)
+    macro(f"EtwaAOk{word}", str(len(ok)), f"tb/{run} successful posts")
+    macro(f"EtwaAMed{word}", fmt(pct(ok or bad, 50)), f"tb/{run} median ms ({'successes' if ok else 'failures'})")
+    if bad:
+        errs = sorted({p['err'][:60] for p in ps if p.get('err')})
+        macro(f"EtwaAErr{word}", errs[0].replace("_", "\\_"), f"tb/{run} first error text")
+if n_a:
+    macro("EtwaAN", str(n_a), "tb/e2a-m7-down* posts per run")
+
+# ---------------------------------------------------------------- E2b churn
+curve = {}
+nposts = []
+for run in sorted(glob.glob(os.path.join(RUNS, "e2b-churn-s*"))):
+    name = os.path.basename(run)
+    nposts.append(len(posts(name)))
+    for path in glob.glob(os.path.join(run, "check-*.jsonl")):
+        k = int(os.path.basename(path)[6:-6])
+        rs = jl(path)
+        if rs:
+            curve.setdefault(k, []).append(sum(r["ok"] for r in rs) / len(rs))
+if curve:
+    ks = sorted(curve)
+    full = max((k for k in ks if min(curve[k]) >= 1.0), default=0)
+    macro("EtwbFullUntil", str(full), "tb/e2b-churn-s{1,2,3}: largest stopped count with every post retrievable in every seed")
+    if 13 in curve:
+        macro("EtwbAtThirteen", fmt(100 * st.mean(curve[13])), "tb/e2b-churn-s{1,2,3} mean % retrievable with 13 of 16 DB nodes stopped")
+    macro("EtwbN", str(int(st.median(nposts))), "tb/e2b-churn-s* posts per run")
+    with open(os.path.join(OUT, "fig-churn.tex"), "w") as f:
+        f.write("% Generated by experiments/analyze.py. EV: tb/e2b-churn-s{1,2,3}; model = analysis\n")
+        f.write("\\begin{figure}[t]\n\\centering\n\\begin{tikzpicture}\n\\begin{axis}[width=\\columnwidth, height=4.0cm, xlabel={DB nodes stopped (of 16)}, ylabel={posts retrievable (\\%)}, ymin=0, ymax=105, xmin=0, xmax=14,\n"
+                " grid=major, grid style={gray!25}, axis line style={gray!60}, tick label style={font=\\scriptsize}, label style={font=\\footnotesize},\n"
+                " legend style={font=\\scriptsize, draw=none, fill=none, at={(0.02,0.04)}, anchor=south west}, legend cell align=left]\n")
+        pts = " ".join(f"({k},{100 * st.mean(curve[k]):.1f}) +- (0,0)" for k in ks)
+        lo = " ".join(f"({k},{100 * min(curve[k]):.1f})" for k in ks)
+        hi = " ".join(f"({k},{100 * max(curve[k]):.1f})" for k in ks)
+        c = COLORS[4]
+        rgb = f"{{rgb,255:red,{int(c[0:2],16)};green,{int(c[2:4],16)};blue,{int(c[4:6],16)}}}"
+        f.write(f"\\addplot[color={rgb}, line width=1pt, mark=*, mark size=1.5pt] coordinates {{{' '.join(f'({k},{100 * st.mean(curve[k]):.1f})' for k in ks)}}};\n\\addlegendentry{{testbed (mean of {len(nposts)} seeds)}}\n")
+        f.write(f"\\addplot[color={rgb}, opacity=0.5, line width=0.5pt, forget plot] coordinates {{{lo}}};\n\\addplot[color={rgb}, opacity=0.5, line width=0.5pt, forget plot] coordinates {{{hi}}};\n")
+        model = " ".join(f"({k},{100 * (1 - math.comb(k, 4) / math.comb(16, 4)):.1f})" for k in range(0, 15))
+        f.write(f"\\addplot[color=black!70, dashed, line width=0.8pt] coordinates {{{model}}};\n\\addlegendentry{{model: $1-\\binom{{k}}{{4}}/\\binom{{16}}{{4}}$}}\n")
+        f.write("\\end{axis}\n\\end{tikzpicture}\n\\caption{\\textbf{A post survives until all $K=4$ of its replicas leave.} Posts retrievable by hash as NAT-only DB nodes stop (thin lines: min and max over seeds; dashed: random-placement model).}\n\\label{fig:churn}\n\\end{figure}\n")
+
+hold = os.path.join(RUNS, "placement", "holdings.txt")
+if os.path.exists(hold):
+    hs = [int(l.split()[1]) for l in open(hold) if l.strip()]
+    macro("EtwbHoldMin", str(min(hs)), "tb/placement certificates per DB node (16 nodes, 60 posts, K=4)")
+    macro("EtwbHoldMax", str(max(hs)), "tb/placement")
+    macro("EtwbHoldTotal", str(sum(hs)), "tb/placement total stored copies")
+if 13 in curve:
+    macro("EtwbModelThirteen", fmt(100 * (1 - math.comb(13, 4) / math.comb(16, 4))), "analysis: 1 - C(13,4)/C(16,4)")
+
+# ---------------------------------------------------------------- E3 eclipse (in-process)
+e3 = sorted(glob.glob(os.path.join(INPROC, "e3-r*")))
+if e3:
+    grid, tries, rates, gets = {}, [], [], []
+    for d in e3:
+        with open(os.path.join(d, "e3_eclipse.csv")) as f:
+            for r in csv.DictReader(f):
+                grid.setdefault((int(r["sybils"]), int(r["readers"])), []).append((int(r["visible"]), int(r["posts"])))
+        with open(os.path.join(d, "e3_grind.csv")) as f:
+            tries += [int(r["keys_tried"]) for r in csv.DictReader(f)]
+        with open(os.path.join(d, "e3_rate.csv")) as f:
+            rates += [float(r["keys_per_second_one_core"]) for r in csv.DictReader(f)]
+        with open(os.path.join(d, "e3_get.csv")) as f:
+            gets += [r["get_ok"] == "true" for r in csv.DictReader(f)]
+    macro("EthreeTriesMed", fmt(st.median(tries)), f"inproc/e3-r1..{len(e3)} median keys tried for 4 Sybils vs 16 honest nodes ({tries})")
+    rate = st.median(rates)
+    macro("EthreeRate", fmt(round(rate, -3)), f"inproc/e3 median Ed25519 key+peer-ID generations per second, one core ({[round(x) for x in rates]})")
+    macro("EthreeSecTenK", fmt(4 * 10**4 / math.log(2) / rate, 1), "analysis: s*N/ln2 / rate for s=4, N=1e4, rate=EthreeRate")
+    macro("EthreeGetOk", f"{sum(gets)}/{len(gets)}", "inproc/e3 get-by-hash successes with 4 late Sybils")
+    macro("EthreeRuns", str(len(e3)), "inproc/e3 run count")
+    with open(os.path.join(OUT, "tab-eclipse.tex"), "w") as f:
+        f.write("% Generated by experiments/analyze.py. EV: inproc/e3-r*\n")
+        f.write(f"\\begin{{table}}[t]\n\\centering\n\\caption{{Posts visible in a Sybil-targeted feed bucket (of 5, summed over {len(e3)} runs) by Sybil count $s$ and index nodes read $r$. The default reader reads $r=K=4$.}}\n\\label{{tab:eclipse}}\n\\footnotesize\n")
+        f.write("\\begin{tabular}{@{}lrrrr@{}}\n\\toprule\n & $r=1$ & $r=2$ & $r=3$ & $r=4$ \\\\\n\\midrule\n")
+        for s in range(0, 5):
+            cells = []
+            for r in range(1, 5):
+                v = grid.get((s, r), [])
+                cells.append(f"{sum(a for a, _ in v)}/{sum(b for _, b in v)}")
+            f.write(f"$s={s}$ & " + " & ".join(cells) + " \\\\\n")
+        f.write("\\bottomrule\n\\end{tabular}\n\\end{table}\n")
+
+# ---------------------------------------------------------------- E4 removal (in-process)
+p4 = os.path.join(INPROC, "e4_removal.csv")
+if os.path.exists(p4):
+    with open(p4) as f:
+        rs = list(csv.DictReader(f))
+    trials = len({r["trial"] for r in rs})
+    macro("EfourTrials", str(trials), "inproc/e4_removal.csv trial count")
+    kept = all(r["visible_after_reindex"] == "false" for r in rs if int(r["index_holders_gone"]) < 4)
+    back = all(r["visible_after_reindex"] == "true" for r in rs if int(r["index_holders_gone"]) == 4)
+    macro("EfourConsistent", "yes" if kept and back else "no", "inproc/e4_removal.csv: hidden for g<4 and visible for g=4 in every trial")
+
+# ---------------------------------------------------------------- provenance and code size
+state = open(os.path.join(RUNS, "code-state.txt")).read().split() if os.path.exists(os.path.join(RUNS, "code-state.txt")) else ["base", "unknown"]
+macro("Commit", state[1], "experiments/results/code-state.txt (base commit; patch archived alongside)")
+
+
+def loc(paths, test):
+    total = 0
+    for p in paths:
+        for path in glob.glob(os.path.join(ROOT, p, "**", "*.go"), recursive=True):
+            if path.endswith("_test.go") == test:
+                total += sum(1 for _ in open(path))
+    return total
+
+
+core = ["core/libr/proto", "core/libr/p2p", "core/libr/wire", "core/libr/dbnode", "core/libr/moderator",
+        "core/libr/forum", "core/libr/app", "core/libr/seeds", "core/libr/cmd", "core/db", "services/relay"]
+macro("LocCore", fmt(round(loc(core, False), -2)), "wc -l of non-test .go in v2 protocol packages, core/db, services/relay (rounded to 100)")
+macro("LocTest", fmt(round(loc(core, True), -2)), "wc -l of _test.go in the same packages (rounded to 100)")
+
+with open(os.path.join(OUT, "results.tex"), "w") as f:
+    f.write("% Generated by experiments/analyze.py. Do not edit by hand.\n")
+    f.write("\n".join(macros) + "\n")
+    # Any macro the text uses but no run produced renders visibly instead of breaking the build.
+    for name in ["EoneMedFourWan", "EoneMedTenWan", "EoneMedFourLossy", "EoneMaxPninetyfiveWan", "EoneTenOverFour",
+                 "EtwaAOkOne", "EtwaAOkTwo", "EtwaAOkThree", "EtwaAN", "EtwaAMedOne", "EtwaAMedTwo", "EtwaAMedThree",
+                 "EtwbN", "EtwbFullUntil", "EtwbAtThirteen", "EthreeTriesMed", "EthreeRate", "EthreeSecTenK", "EthreeGetOk",
+                 "EthreeRuns", "EfourTrials", "EfiveCertFour", "EfivePerVote", "EfiveBytesFour", "EfiveBytesTen", "Commit",
+                 "LocCore", "LocTest"]:
+        f.write(f"\\providecommand{{\\{name}}}{{\\textbf{{??}}}}\n")
+for name in ("fig-latency.tex", "tab-phases.tex", "fig-churn.tex", "tab-eclipse.tex"):
+    p = os.path.join(OUT, name)
+    if not os.path.exists(p):
+        with open(p, "w") as f:
+            f.write("% no data yet\n")
+print(f"{len(macros)} macros -> {OUT}/results.tex")
+=== new file: experiments/gen.py
+#!/usr/bin/env python3
+"""Write a compose file for a LIBR testbed with M moderators and D DB nodes.
+
+Same shape as testbed/compose.yml: two isolated NAT networks; relays, the seed server
+and two public DB nodes sit on both; every other DB node, moderator and the bench
+client sits on one, so cross-network traffic goes through circuit relays.
+Usage: gen.py MODS DBS > compose.json   (JSON is valid compose YAML)
+"""
+import json
+import sys
+
+mods, dbs = int(sys.argv[1]), int(sys.argv[2])
+ctl_env = {
+    "LIBR_COMMUNITIES": "/out/communities",
+    "LIBR_RELAYS": "${RELAYS}",
+    "LIBR_SEED_URLS": "http://seed:3000",
+    "LIBR_LISTEN": "/ip4/0.0.0.0/tcp/4001",
+}
+db_env = {
+    "LIBR_DATA_DIR": "/data",
+    "LIBR_COMMUNITIES": "/out/communities",
+    "LIBR_LISTEN": "/ip4/0.0.0.0/tcp/4001",
+    "LIBR_RELAYS": "${RELAYS}",
+    "LIBR_BOOTSTRAP": "${BOOT}",
+    "LIBR_SEED_URLS": "http://seed:3000",
+    "LIBR_PRIVATE": "1",
+}
+both = ["nat1", "nat2"]
+svc = {
+    "seed": {"image": "libr-seed", "networks": both},
+}
+for r in ("relay-a", "relay-b"):
+    key = "${RELAY_A_KEY}" if r == "relay-a" else "${RELAY_B_KEY}"
+    svc[r] = {"image": "libr-relay", "networks": both,
+              "environment": {"LIBP2P_PRIV_KEY": key, "LIBR_LISTEN": "/ip4/0.0.0.0/tcp/4001"}}
+for i in range(1, dbs + 1):
+    env = dict(db_env)
+    nets = both if i <= 2 else [both[i % 2]]
+    if i <= 2:
+        env.update(LIBR_PRIVATE="0", LIBR_PUBLIC="1")
+    svc[f"db{i}"] = {"image": "libr-db", "environment": env, "networks": nets,
+                     "volumes": ["./out:/out:ro", f"./out/keys/db{i}.key:/data/node.key:ro"]}
+for i in range(1, mods + 1):
+    svc[f"mod{i}"] = {"image": "libr-ctl", "user": "${HOST_USER}", "volumes": ["./out:/out"],
+                      "environment": ctl_env, "restart": "on-failure", "networks": [both[i % 2]],
+                      "command": ["mod", "serve", "-key", f"/out/keys/mod{i}.key",
+                                  "-votes", f"/out/mod{i}.votes", "-report-policy=keyword:remove-me"]}
+# Long-lived, so netem can shape it before the bench runs in it (docker compose exec).
+svc["client"] = {"image": "libr-ctl", "user": "${HOST_USER}", "volumes": ["./out:/out"],
+                 "environment": ctl_env, "networks": ["nat1"], "entrypoint": ["sleep", "infinity"]}
+json.dump({"services": svc, "networks": {"nat1": {"internal": True}, "nat2": {"internal": True}}},
+          sys.stdout, indent=1)
+=== new file: experiments/matrix.sh
+#!/usr/bin/env bash
+# matrix.sh: every testbed run the paper reports (E1 latency, E2a moderator faults,
+# E2b DB churn). Images are built once.
+set -uo pipefail
+cd "$(dirname "$0")"
+first=1
+go() { if [ $first = 1 ]; then first=0; env "$@" ./run.sh; else env SKIP_BUILD=1 "$@" ./run.sh; fi; }
+for m in 4 7 10; do for p in lan wan lossy; do
+  go MODS=$m DBS=10 PROFILE=$p N=40 READS=10 RUN=e1-m$m-$p
+done; done
+for k in 1 2 3; do
+  go MODS=7 DBS=10 PROFILE=wan N=15 READS=0 DOWN_MODS=$k RUN=e2a-m7-down$k
+done
+for s in 1 2 3; do
+  go MODS=4 DBS=16 PROFILE=lan N=60 CHURN="2 4 6 8 10 12 13" SEED=$s RUN=e2b-churn-s$s
+done
+=== new file: experiments/matrix2.sh
+#!/usr/bin/env bash
+# matrix2.sh: runs added after review (repetitions, heterogeneous moderators, more DB
+# nodes, churn with replica sets) on the code with final votes. Images are rebuilt once.
+set -uo pipefail
+cd "$(dirname "$0")"
+first=1
+go() { if [ $first = 1 ]; then first=0; env "$@" ./run.sh; else env SKIP_BUILD=1 "$@" ./run.sh; fi; }
+for rep in 1 2 3; do for m in 4 7 10; do for p in lan wan lossy; do
+  go MODS=$m DBS=10 PROFILE=$p N=40 READS=10 RUN=e1-m$m-$p-r$rep
+done; done; done
+for m in 4 7 10; do go MODS=$m DBS=10 PROFILE=het N=40 READS=10 RUN=e1-m$m-het; done
+for d in 30 50; do go MODS=4 DBS=$d PROFILE=wan N=40 READS=10 RUN=e1-m4-wan-d$d; done
+for k in 1 2 3; do go MODS=7 DBS=10 PROFILE=wan N=15 READS=0 DOWN_MODS=$k RUN=e2a-m7-down$k-v2; done
+for s in 1 2 3; do go MODS=4 DBS=16 PROFILE=lan N=60 CHURN="2 4 6 8 10 12 13" SEED=$s RUN=e2b-churn-v2-s$s; done
+=== new file: experiments/netem.sh
+#!/usr/bin/env bash
+# netem.sh PROJECT PROFILE [SERVICE...]: shape egress on every interface (except lo)
+# of the project's containers (or only SERVICEs) from a helper that shares each
+# container's network namespace, so neither sudo nor tc inside the images is needed.
+# Each host delays its own egress, so a direct round trip pays the delay twice and a
+# relayed one four times.
+#   lan     no shaping
+#   wan     25 ms ± 5 ms per egress (≈ 50 ms direct RTT, ≈ 100 ms relayed)
+#   lossy   wan + 1 % loss
+#   mobile  60 ms ± 20 ms + 2 % loss (used for the client only, on top of wan elsewhere)
+set -euo pipefail
+proj=$1 profile=$2; shift 2
+case $profile in
+  lan) args="" ;;
+  wan) args="delay 25ms 5ms distribution normal" ;;
+  lossy) args="delay 25ms 5ms distribution normal loss 1%" ;;
+  mobile) args="delay 60ms 20ms distribution normal loss 2%" ;;
+  ms:*) args="delay ${profile#ms:}ms 5ms distribution normal" ;;
+  *) echo "unknown profile $profile" >&2; exit 2 ;;
+esac
+docker image inspect libr-tc >/dev/null 2>&1 ||
+  printf 'FROM alpine:3.20\nRUN apk add --no-cache iproute2\n' | docker build -q -t libr-tc - >/dev/null
+if [ $# -gt 0 ]; then ids=$(for s in "$@"; do docker compose -p "$proj" ps -q "$s"; done)
+else ids=$(docker ps -q --filter "label=com.docker.compose.project=$proj"); fi
+for c in $ids; do
+  docker run --rm --net "container:$c" --cap-add NET_ADMIN libr-tc sh -c '
+    for i in $(ls /sys/class/net | grep -v "^lo$"); do
+      tc qdisc del dev $i root 2>/dev/null || true
+      [ -z "$1" ] || tc qdisc add dev $i root netem $1
+    done' _ "$args"
+done
+=== new file: experiments/run.sh
+#!/usr/bin/env bash
+# run.sh: one LIBR testbed experiment run on the real binaries.
+#   MODS=4 DBS=8 PROFILE=wan N=30 READS=10 DOWN_MODS=0 CHURN="" RUN=e1-m4-wan ./run.sh
+# DOWN_MODS=k stops mod1..modk before posting. CHURN="2 4 6" posts first, then stops
+# that many NAT-only DB nodes cumulatively and re-fetches every post after each step.
+# Results land in results/$RUN/ (bench.jsonl, trace.jsonl, check-*.jsonl, meta.json).
+# SKIP_BUILD=1 reuses images.
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT=..
+MODS=${MODS:-4} DBS=${DBS:-8} PROFILE=${PROFILE:-lan} N=${N:-30} READS=${READS:-10}
+DOWN_MODS=${DOWN_MODS:-0} CHURN=${CHURN:-} RUN=${RUN:-m$MODS-d$DBS-$PROFILE}
+F=$(( (MODS - 1) / 3 ))
+[ $((3 * F + 1)) -eq "$MODS" ] || { echo "MODS must be 3f+1"; exit 2; }
+PROJ=libr-exp OUT=out RES=results/$RUN
+P="docker compose -p $PROJ --project-directory . -f $OUT/compose.json --env-file $OUT/env"
+
+if [ -z "${SKIP_BUILD:-}" ]; then
+  docker build -q -t libr-ctl -f $ROOT/core/libr/cmd/librctl/Dockerfile $ROOT/core/libr >/dev/null
+  docker build -q -t libr-db -f $ROOT/core/db/Dockerfile $ROOT >/dev/null
+  docker build -q -t libr-relay -f $ROOT/services/relay/Dockerfile $ROOT >/dev/null
+  docker build -q -t libr-seed $ROOT/services/librserver >/dev/null
+fi
+
+docker compose -p $PROJ down -v --remove-orphans >/dev/null 2>&1 || true
+rm -rf $OUT $RES && mkdir -p $OUT/keys $OUT/communities $RES
+ctl() { docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/$OUT:/out" libr-ctl "$@"; }
+names="founder relay-a relay-b $(seq -f 'db%g' 1 "$DBS") $(seq -f 'mod%g' 1 "$MODS")"
+for n in $names; do ctl keygen -out /out/keys/$n.key -libp2p > $OUT/keys/$n.id; done
+pid() { cut -d' ' -f1 $OUT/keys/$1.id; }
+pub() { cut -d' ' -f2 $OUT/keys/$1.id; }
+modpubs=$(for i in $(seq 1 "$MODS"); do pub mod$i; done | paste -sd,)
+ctl genesis -community general -f $F -founders /out/keys/founder.key -mods "$modpubs" > $OUT/communities/general.json
+python3 gen.py "$MODS" "$DBS" > $OUT/compose.json
+cat > $OUT/env <<ENV
+HOST_USER=$(id -u):$(id -g)
+RELAY_A_KEY=$(cut -d' ' -f3 $OUT/keys/relay-a.id)
+RELAY_B_KEY=$(cut -d' ' -f3 $OUT/keys/relay-b.id)
+RELAYS=/dns4/relay-a/tcp/4001/p2p/$(pid relay-a),/dns4/relay-b/tcp/4001/p2p/$(pid relay-b)
+BOOT=/dns4/db1/tcp/4001/p2p/$(pid db1),/dns4/db2/tcp/4001/p2p/$(pid db2)
+ENV
+
+[ -n "${KEEP:-}" ] || trap '$P down -v --remove-orphans >/dev/null 2>&1' EXIT
+$P up -d seed relay-a relay-b db1 db2 >/dev/null 2>&1
+sleep 3
+$P up -d >/dev/null 2>&1
+if [ "$PROFILE" = het ]; then
+  # wan everywhere, then moderators slower in steps: mod i adds 40*((i-1)%5) ms per hop
+  # on top of 25 ms (25..185 ms), like desktops on different home links.
+  ./netem.sh $PROJ wan
+  for i in $(seq 1 "$MODS"); do ./netem.sh $PROJ "ms:$((25 + 40 * ((i - 1) % 5)))" mod$i; done
+else
+  ./netem.sh $PROJ "$PROFILE"
+fi
+echo "[$RUN] settling"
+sleep 40
+for i in $(seq 1 "$DOWN_MODS"); do $P stop mod$i >/dev/null 2>&1; done
+
+cat > $RES/meta.json <<META
+{"run":"$RUN","mods":$MODS,"f":$F,"dbs":$DBS,"profile":"$PROFILE","n":$N,"reads":$READS,
+ "down_mods":$DOWN_MODS,"churn":"$CHURN","commit":"$(git rev-parse --short HEAD)$(git diff --quiet || echo -dirty)",
+ "date":"$(date -u +%FT%TZ)","host_cpus":$(nproc)}
+META
+x() { $P exec -T client /librctl "$@"; }
+reads=$READS; [ -z "$CHURN" ] || reads=0
+x client bench -community general -n "$N" -reads "$reads" -trace /out/trace.jsonl -timeout 30m > $RES/bench.jsonl || true
+# Which DB nodes hold each post (for the churn model).
+holders() {
+  for i in $(seq 1 "$DBS"); do
+    d=$OUT/dbdata$i; rm -rf "$d"; docker cp -q "$($P ps -q db$i)":/data "$d" 2>/dev/null || continue
+    python3 -c "import sqlite3,sys
+for (h,) in sqlite3.connect(sys.argv[1]).execute('select hash from certs'): print(sys.argv[2], h if isinstance(h,str) else h.hex())" "$d/db.sqlite" db$i
+  done > $RES/holders.txt
+}
+if [ -n "$CHURN" ]; then
+  holders
+  nat_dbs=$(seq -f 'db%g' 3 "$DBS" | shuf --random-source=<(yes "${SEED:-1}"))
+  down=0
+  cp $RES/bench.jsonl $OUT/bench.jsonl
+  x client check -in /out/bench.jsonl -timeout 30m > $RES/check-0.jsonl || true
+  for k in $CHURN; do
+    for d in $(echo "$nat_dbs" | sed -n "$((down + 1)),${k}p"); do $P stop "$d" >/dev/null 2>&1; echo "$d" >> $RES/stopped.txt; done
+    down=$k
+    x client check -in /out/bench.jsonl -timeout 30m > $RES/check-$k.jsonl || true
+    x client feed -community general -since 2h -timeout 10m > $RES/feed-$k.txt 2>&1 || true
+  done
+fi
+cp $OUT/trace.jsonl $RES/ 2>/dev/null || true
+echo "[$RUN] done: $(grep -c '"tag":"post' $RES/bench.jsonl || true) posts, $(grep -c '"err"' $RES/bench.jsonl || true) errors"

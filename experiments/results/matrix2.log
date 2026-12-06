@@ -1,0 +1,76 @@
+[e1-m4-lan-r1] settling
+[e1-m4-lan-r1] done: 40 posts, 0 errors
+[e1-m4-wan-r1] settling
+[e1-m4-wan-r1] done: 40 posts, 0 errors
+[e1-m4-lossy-r1] settling
+[e1-m4-lossy-r1] done: 40 posts, 0 errors
+[e1-m7-lan-r1] settling
+[e1-m7-lan-r1] done: 40 posts, 0 errors
+[e1-m7-wan-r1] settling
+[e1-m7-wan-r1] done: 40 posts, 0 errors
+[e1-m7-lossy-r1] settling
+[e1-m7-lossy-r1] done: 40 posts, 0 errors
+[e1-m10-lan-r1] settling
+[e1-m10-lan-r1] done: 40 posts, 0 errors
+[e1-m10-wan-r1] settling
+[e1-m10-wan-r1] done: 40 posts, 0 errors
+[e1-m10-lossy-r1] settling
+[e1-m10-lossy-r1] done: 40 posts, 0 errors
+[e1-m4-lan-r2] settling
+[e1-m4-lan-r2] done: 40 posts, 0 errors
+[e1-m4-wan-r2] settling
+[e1-m4-wan-r2] done: 40 posts, 0 errors
+[e1-m4-lossy-r2] settling
+[e1-m4-lossy-r2] done: 40 posts, 0 errors
+[e1-m7-lan-r2] settling
+[e1-m7-lan-r2] done: 40 posts, 0 errors
+[e1-m7-wan-r2] settling
+[e1-m7-wan-r2] done: 40 posts, 0 errors
+[e1-m7-lossy-r2] settling
+[e1-m7-lossy-r2] done: 40 posts, 0 errors
+[e1-m10-lan-r2] settling
+[e1-m10-lan-r2] done: 40 posts, 0 errors
+[e1-m10-wan-r2] settling
+[e1-m10-wan-r2] done: 40 posts, 0 errors
+[e1-m10-lossy-r2] settling
+[e1-m10-lossy-r2] done: 40 posts, 0 errors
+[e1-m4-lan-r3] settling
+[e1-m4-lan-r3] done: 40 posts, 0 errors
+[e1-m4-wan-r3] settling
+[e1-m4-wan-r3] done: 40 posts, 0 errors
+[e1-m4-lossy-r3] settling
+[e1-m4-lossy-r3] done: 40 posts, 0 errors
+[e1-m7-lan-r3] settling
+[e1-m7-lan-r3] done: 40 posts, 0 errors
+[e1-m7-wan-r3] settling
+[e1-m7-wan-r3] done: 40 posts, 0 errors
+[e1-m7-lossy-r3] settling
+[e1-m7-lossy-r3] done: 40 posts, 0 errors
+[e1-m10-lan-r3] settling
+[e1-m10-lan-r3] done: 40 posts, 0 errors
+[e1-m10-wan-r3] settling
+[e1-m10-wan-r3] done: 40 posts, 0 errors
+[e1-m10-lossy-r3] settling
+[e1-m10-lossy-r3] done: 40 posts, 0 errors
+[e1-m4-het] settling
+[e1-m4-het] done: 40 posts, 0 errors
+[e1-m7-het] settling
+[e1-m7-het] done: 40 posts, 0 errors
+[e1-m10-het] settling
+[e1-m10-het] done: 40 posts, 0 errors
+[e1-m4-wan-d30] settling
+[e1-m4-wan-d30] done: 40 posts, 0 errors
+[e1-m4-wan-d50] settling
+[e1-m4-wan-d50] done: 40 posts, 0 errors
+[e2a-m7-down1-v2] settling
+[e2a-m7-down1-v2] done: 15 posts, 0 errors
+[e2a-m7-down2-v2] settling
+[e2a-m7-down2-v2] done: 15 posts, 0 errors
+[e2a-m7-down3-v2] settling
+[e2a-m7-down3-v2] done: 15 posts, 15 errors
+[e2b-churn-v2-s1] settling
+[e2b-churn-v2-s1] done: 60 posts, 0 errors
+[e2b-churn-v2-s2] settling
+[e2b-churn-v2-s2] done: 60 posts, 0 errors
+[e2b-churn-v2-s3] settling
+[e2b-churn-v2-s3] done: 60 posts, 0 errors

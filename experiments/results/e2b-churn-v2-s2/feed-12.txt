@@ -1,0 +1,24 @@
+librctl: no bootstrap peer reachable: <peer.ID 12*FJpwjm>: failed to dial: failed to dial 12D3KooWDVJFYndwnTDULQhgqEaihymJm7t3oJ8FN9gzqGFJpwjm: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+<peer.ID 12*2DGcH3>: failed to dial: failed to dial 12D3KooWB2QQZ4CmVBzq7j52GbRm3js8ByiQJTKRVDUH9u2DGcH3: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] dial backoff
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] dial backoff
+<peer.ID 12*kY8L1C>: failed to dial: failed to dial 12D3KooWBJPdxf6wdYLXdXECE9VsPk69ov5tdBefwuxxH3kY8L1C: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+<peer.ID 12*9vAGhb>: failed to dial: failed to dial 12D3KooWHg137BLmoXKZE8QitGiYtdcQCeuE9HgrV4Cktu9vAGhb: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+<peer.ID 12*YFbfEQ>: failed to dial: failed to dial 12D3KooWKTRV5gKccmX18LegzQvmAgLnbnqAC8GxdGe9spYFbfEQ: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+<peer.ID 12*Q1rvLk>: failed to dial: failed to dial 12D3KooWG64Hs8YQhNWn1DG9wSQfCLTJZJB4Dn2Lw4SHnCQ1rvLk: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] dial backoff
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] dial backoff
+<peer.ID 12*nd89Ne>: failed to dial: failed to dial 12D3KooWMnQ3ERuUTjSW5RMqVUy8osgkEgEVd1HcBSj1yCnd89Ne: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] error opening relay circuit: NO_RESERVATION (204)
+<peer.ID 12*98zisE>: failed to dial: failed to dial 12D3KooWQxNYTZLhyB2toKdQe1vx5FhQ2nMzEfneTdf2By98zisE: all dials failed
+  * [/dns4/relay-a/tcp/4001/p2p/12D3KooW9voiKkUgaoZd8j3S1vY2EebnCPCjYzZz6ubBuaa3AA9f/p2p-circuit] dial backoff
+  * [/dns4/relay-b/tcp/4001/p2p/12D3KooWA7de9jN5ReJsDLYh7HPjQxMrEXTeCTRBfr4mCk96wXck/p2p-circuit] dial backoff

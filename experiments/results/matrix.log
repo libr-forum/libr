@@ -1,0 +1,30 @@
+[e1-m4-lan] settling
+[e1-m4-lan] done: 40 posts, 0 errors
+[e1-m4-wan] settling
+[e1-m4-wan] done: 40 posts, 0 errors
+[e1-m4-lossy] settling
+[e1-m4-lossy] done: 40 posts, 0 errors
+[e1-m7-lan] settling
+[e1-m7-lan] done: 40 posts, 0 errors
+[e1-m7-wan] settling
+[e1-m7-wan] done: 40 posts, 0 errors
+[e1-m7-lossy] settling
+[e1-m7-lossy] done: 40 posts, 0 errors
+[e1-m10-lan] settling
+[e1-m10-lan] done: 40 posts, 0 errors
+[e1-m10-wan] settling
+[e1-m10-wan] done: 40 posts, 0 errors
+[e1-m10-lossy] settling
+[e1-m10-lossy] done: 40 posts, 0 errors
+[e2a-m7-down1] settling
+[e2a-m7-down1] done: 15 posts, 0 errors
+[e2a-m7-down2] settling
+[e2a-m7-down2] done: 15 posts, 0 errors
+[e2a-m7-down3] settling
+[e2a-m7-down3] done: 15 posts, 15 errors
+[e2b-churn-s1] settling
+[e2b-churn-s1] done: 60 posts, 0 errors
+[e2b-churn-s2] settling
+[e2b-churn-s2] done: 60 posts, 0 errors
+[e2b-churn-s3] settling
+[e2b-churn-s3] done: 60 posts, 0 errors

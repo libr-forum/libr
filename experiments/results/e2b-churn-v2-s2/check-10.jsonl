@@ -1,0 +1,60 @@
+{"hash":"6fe049f4e12ed2f0154dde18a2872ec21c08c9c38846320cbbe79066fb88aaa1","ok":true,"ms":4.968}
+{"hash":"e326b33a9ddbe12e8dc942020059a160a2baf492c49724cfbd3f4dff293ee305","ok":true,"ms":5.017}
+{"hash":"f8e342e015a44f561c710279620c98c43a8476ebf01be505812432be18c3bf92","ok":false,"ms":6.903,"err":"no DB node returned a valid copy"}
+{"hash":"a6575a040fa6b0424e4b565dfb52cd5cb690f26ab3f0723e667f196a47da94d9","ok":true,"ms":10.615}
+{"hash":"efe4418da16e9e8ec6cf2ebe7a933300e66ce80525208c01c51b3aa289e3ac58","ok":true,"ms":3.434}
+{"hash":"6cf2b1b3824876bd88bb1cfdaeccfc2c1a01c90452f7d6f54f8d0c8aa040635e","ok":true,"ms":3.94}
+{"hash":"2bc9faf2046d1dfe7ac3e31c432e74f3e6f51342bf79d90e257ea0dfd2cf42bb","ok":true,"ms":4.004}
+{"hash":"810e4dec954d2b02d9474a85fcadf5854efdd11357acb94c85b5a008d969d418","ok":false,"ms":3.454,"err":"no DB node returned a valid copy"}
+{"hash":"b5679603de745513d3ed94dd436755b02fafa0a95fd772238a00ccbbc66d9d4f","ok":true,"ms":3.524}
+{"hash":"83bc7cb5d25c1410a5b351bddd01456e8b9b4eaee8da70eb28437680408a5c4a","ok":true,"ms":3.713}
+{"hash":"107e7aa97b5e0c64a6e1a7fcd3acc04ade0d756b525c81e5a74ac6cded57c1f6","ok":true,"ms":4.29}
+{"hash":"1138ed3afa9f7f18ec1381e9d9412703ccadfce82b183d24a71451463d72219f","ok":true,"ms":4.533}
+{"hash":"9d00961ff11c34a8356c0395ccf34911cb960fbada082d95c2f0de5fa76e9721","ok":true,"ms":5.504}
+{"hash":"c02a93b4ba60c22858b690b5192723be7e44aeb52df8b997e9fa19e82ce88ee9","ok":false,"ms":3.238,"err":"no DB node returned a valid copy"}
+{"hash":"14dbe26c7e5f8cfcb3713628813358d8792446250ae18f29c238a06b03f36b7b","ok":true,"ms":4.18}
+{"hash":"82272be19f45a59fe6e1e4560fda9fac6e96fd7bec2637022111cf818db6cb55","ok":true,"ms":3.948}
+{"hash":"8d1b3941e6c244efe3f5229cf4d179dcc6afec0ce315c8801ad58395814a8eee","ok":true,"ms":5.817}
+{"hash":"b36bcf268d3a0fcdca072eed873fcd1691750dd48d3d1c1e4e2622642b740036","ok":true,"ms":9.823}
+{"hash":"33d797771fd59ea4c7819fa171857b02226f03281a7f1e93050f47ee8fe6e0b3","ok":false,"ms":3.957,"err":"no DB node returned a valid copy"}
+{"hash":"579776d8b38ba53f699c2af14b753d8856fd1af0349520b8d5b9b7b3bb4823af","ok":true,"ms":6.351}
+{"hash":"d557e20bb2db915d58527d5011cb8d2d4cc0619a55df84850ce6588e5c732384","ok":false,"ms":4.803,"err":"no DB node returned a valid copy"}
+{"hash":"2d9ed081b35e786e991b934fcee3ee6d007826f80c2dd90fd45c767e0b7e859f","ok":true,"ms":6.091}
+{"hash":"eb4c8d9c777f690dbef54ba67322f7f0757682b67ca3a45d5935b56915cb8ca7","ok":true,"ms":3.322}
+{"hash":"51b0a611c2e3e6a15dd48745f77603631faf2706c1aaeba77f5f00f32a064bee","ok":true,"ms":6.604}
+{"hash":"de7199f1cf755c694a8de7e258cb895f07d5c143781fecc2901ba4fed37b7375","ok":false,"ms":4.978,"err":"no DB node returned a valid copy"}
+{"hash":"27347a0d3eb3a6136268020e8dc01dd8a5308feeee6f6dace722acecc138493d","ok":false,"ms":2.49,"err":"no DB node returned a valid copy"}
+{"hash":"c17822164847c2ef1b0487ef2ad9959c3b8c7833c9f7ed46e700d421e2c8d65a","ok":false,"ms":7.47,"err":"no DB node returned a valid copy"}
+{"hash":"d68d14174a17d0b077e33cac8d7121dc3f1dcd492353330d8b370875f018c01f","ok":false,"ms":7.284,"err":"no DB node returned a valid copy"}
+{"hash":"ef1743603c9b2a1a1113fa2abb206c47f8ae027bae9bf9fedd87f246268845c4","ok":false,"ms":5.364,"err":"no DB node returned a valid copy"}
+{"hash":"724d26408fe4673138b0da268e4a7ec4f487a51510e0e2f1b79e4bdd6a326bcf","ok":true,"ms":4.064}
+{"hash":"68653e73c40a61d400bbc9cb6516d42d849c2dcd84b16ee9c3746e09db974497","ok":false,"ms":5.467,"err":"no DB node returned a valid copy"}
+{"hash":"d8bb2ee9868d53d1cf62d6c17b303f3bf41d264da76298b50bac7d65fbe30a71","ok":true,"ms":6.61}
+{"hash":"940e36ac55f588d1bbb1f9b2d37db7307671aae78e04361017aa68cab05d4a48","ok":true,"ms":4.474}
+{"hash":"29803faabf5f0fb4a0ce4664d4bc1081a9b136fa6e6fcb59a04e5f7b33982e5c","ok":true,"ms":4.302}
+{"hash":"865e0d8ba12a4031ea87cb3171abb53e5a85decbb0b7b0ec0d69151fa41961f4","ok":true,"ms":4.812}
+{"hash":"fec7bd0ed8c309f6925b5e1f2e3fe49ad5c2d4020e8ca89abbfa21ef7ec2ee8e","ok":false,"ms":3.305,"err":"no DB node returned a valid copy"}
+{"hash":"17bea63641a32562a0bac1cbe8f404bef3605eca3110d96ef4d2818904a23ad1","ok":true,"ms":4.922}
+{"hash":"cefae6cb519784af5b4cfbf8cc30976564d2e1d7068f1664975422ef83d6538f","ok":true,"ms":4.459}
+{"hash":"87b9cfea9eb16895a9c5ae9a5c8310651ff0786574ecad050cc41b7446c86cbd","ok":false,"ms":8.092,"err":"no DB node returned a valid copy"}
+{"hash":"9bfdd02ebc2c2d6dbaed1416381070503f7b81cc0863e2f6a550410657f9d25a","ok":false,"ms":4.922,"err":"no DB node returned a valid copy"}
+{"hash":"d6ea9560b464cab447fb236a82faa773e4fd09b716052cf5013b4316f981b159","ok":true,"ms":3.919}
+{"hash":"55b76678dfee552b16d8390841a9620a2f0d60d2a4ac603c49c7fb82b63c2062","ok":true,"ms":10.38}
+{"hash":"da36a1302dd6476f2213722a717b9386afdf9b7bb734ea2f5f70594a8e92cb70","ok":true,"ms":4.168}
+{"hash":"c9d8df2b5d97e1f961e655df94541980944dedd2147d3dd4f653baf1c4e7e8bc","ok":true,"ms":5.322}
+{"hash":"9a989baf304d6c647c45906b1ad63cc636047c9e504cafb04aae3c4e0ce185ad","ok":true,"ms":6.282}
+{"hash":"2ec008ad66792692d48e8cafde6306a654e2dc86282585c80a8d20440f7efeca","ok":true,"ms":4.526}
+{"hash":"aaf874a261d3486c02e1e64f2b2d912446d0e33c05579ec65efd3189b14e43b2","ok":true,"ms":5.932}
+{"hash":"29442e995151f2935edc88cbfd627e912944839c3d468f9daf2437b2c4bcfef8","ok":false,"ms":7.909,"err":"no DB node returned a valid copy"}
+{"hash":"a3848e28a56bbc023a8825ff79e39adb419bc37dcfe0d48be114772377c71a55","ok":true,"ms":4.816}
+{"hash":"4028a51c0e34d5b1be80a560919046dc805662d9d6eb71ff44643a78ac8761c1","ok":true,"ms":4.775}
+{"hash":"bbb648ea6c9d49f805a24023086f22c6d256fdaa683349e40ecd4d4d04e3afda","ok":true,"ms":12.45}
+{"hash":"2b4d4a0b95a2751661830eb71d9616d2bc6adb1e21489dc5da72c7092a4200bb","ok":true,"ms":6.155}
+{"hash":"edebc16e21acfbcb7a553f3f8da0b4fc0fc00d75cb1b55fa67e2b01a38db6194","ok":true,"ms":4.678}
+{"hash":"8ae1d4bc03c3ca3fa79ed475ae8fec0d939b90ea56c8a45c58c56c74c0ba2eba","ok":true,"ms":5.428}
+{"hash":"10136eaeb27b12dd60f5af64c3d948d30677fb6848751655f328b748e447bfc6","ok":true,"ms":5.517}
+{"hash":"ad79529c3ca845c7a5b0c3ea0d81c8d2b1be344453d0d3a4979387c14c54f9bf","ok":true,"ms":4.588}
+{"hash":"14b631551e57fb8a70d3c2d0dd34ad658def04a67358052aa536b6641608f3ab","ok":true,"ms":4.295}
+{"hash":"a83d23746e31503113312566cf24697a16b8e23cb82b7c23abbdc8655ecd8417","ok":false,"ms":5.404,"err":"no DB node returned a valid copy"}
+{"hash":"f0dd1074aeb7cb4286ddbc5bd29fa253bc1f51e8154da2af0ab5d42438cff293","ok":true,"ms":5.207}
+{"hash":"7e00392aed7c9ac1b48d07b3920a1a4675c14b9f49d0e3e9956600196267c018","ok":true,"ms":7.073}
