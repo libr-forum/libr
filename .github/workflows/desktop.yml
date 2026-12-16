@@ -23,11 +23,11 @@ jobs:
           - { name: linux-amd64, os: ubuntu-24.04, out: libr, asset: libr-desktop-linux-amd64, tags: webkit2_41 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: core/mod_client/go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Linux packages
@@ -50,11 +50,11 @@ jobs:
             *.zip) ditto -c -k --keepParent "${{ matrix.out }}" "$GITHUB_WORKSPACE/${{ matrix.asset }}" ;;
             *) cp "${{ matrix.out }}" "$GITHUB_WORKSPACE/${{ matrix.asset }}" ;;
           esac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: ${{ matrix.asset }}

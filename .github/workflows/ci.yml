@@ -18,10 +18,10 @@ jobs:
       matrix:
         module: [core/db, core/libr, core/mod_client, mobile-app/go-core, services/relay]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # lint compares against the staging merge-base
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
@@ -48,8 +48,8 @@ jobs:
       run:
         working-directory: core/mod_client/frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -66,8 +66,8 @@ jobs:
       run:
         working-directory: mobile-app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -82,16 +82,16 @@ jobs:
     env:
       GOWORK: 'off' # gomobile ignores workspaces; go-core reaches core/libr via replace
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: mobile-app/go-core/go.mod
           cache-dependency-path: mobile-app/go-core/go.sum
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools # the default list includes the removed 'tools' package
       - name: Install NDK
@@ -111,8 +111,8 @@ jobs:
       run:
         working-directory: services/librserver
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -124,7 +124,7 @@ jobs:
     name: Docker images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: DB node
         run: docker build -f core/db/Dockerfile -t libr-db:ci .
       - name: Relay
