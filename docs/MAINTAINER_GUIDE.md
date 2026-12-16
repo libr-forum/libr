@@ -50,16 +50,35 @@ We've made LIBR beginner-friendly with:
 **Instead of:** "Wrong directory"
 **Say:** "Thanks for the contribution! This code belongs in `core/mod_client/frontend/` since it's desktop UI code. Check the [project structure](../CONTRIBUTING.md#project-structure) for reference."
 
+## Issues, pull requests and merging
+
+**Issues.** Before labelling an issue `good first issue`, fill in every section of the
+template, so nobody has to ask about scope or branch:
+
+- **Problem / Goal**: what is wrong or missing, in a few sentences
+- **Scope**: what changes, and what does not
+- **Where**: files or functions to start from
+- **Done when**: a checklist a reviewer can tick off
+- **How to test**: commands or clicks, and the expected result
+
+Assign the issue when someone asks for it.
+
+**Pull requests.**
+
+1. Contributor PRs target `staging`. If one targets `main`, change its base.
+2. Approve the workflow run for first-time contributors, after reading the diff.
+3. CI must be green. It does not run the release, desktop and changelog workflows, so test changes to those by hand.
+4. Check every "Done when" item, then merge. `Fixes #N` closes the issue, because `staging` is the default branch.
+
+**Releases.** Open a `staging` to `main` PR and merge it with a merge commit (not squash,
+which makes the branches diverge), then tag as described in [RELEASE.md](RELEASE.md).
+
 ## 🏷️ Issue Labeling for Beginners
 
 Use these labels to help newcomers find appropriate tasks:
 
 - `good first issue` - Perfect for newcomers
-- `beginner-friendly` - Suitable for those with some experience
 - `documentation` - Writing/updating docs
-- `frontend` - UI/UX work
-- `backend` - Server-side logic
-- `mobile` - Mobile app development
 - `help wanted` - Extra attention needed
 
 ## 🔧 Tools for Maintainers
