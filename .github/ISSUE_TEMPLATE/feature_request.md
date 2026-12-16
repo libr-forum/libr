@@ -1,67 +1,29 @@
 ---
-name: ✨ Feature Request
-about: Have a cool idea? Share it with us!
+name: Feature request
+about: Suggest something new or an improvement
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''
 
 ---
 
-## 💡 What's your idea?
+## Goal
 
-<!-- Describe your feature idea in simple terms. For example: "Add a dark mode toggle" or "Allow users to upload profile pictures" -->
+<!-- What should be possible, and why is it useful? Mockups and examples from other apps are welcome. -->
 
+<!-- The sections below are for whoever builds it. Leave them empty if you are not sure; a maintainer will fill them in. -->
 
-## 🤔 Why would this be useful?
+## Scope
 
-<!-- Explain why this feature would be helpful. What problem does it solve? -->
+<!-- Which part changes (desktop app, Android app, Go core, website, CI, docs), and what is out of scope? -->
 
+## Where
 
-## 🎯 Where should this feature go?
+<!-- Files or functions to start from. -->
 
-<!-- Put an 'x' in the box that matches where this feature belongs -->
+## Done when
 
-- [ ] 🌐 Website (React web client)
-- [ ] 📱 Mobile app (Flutter mobile client)
-- [ ] 🔧 Core Protocol (Go - main LIBR logic)
-- [ ] 🌐 Network Layer (Go - P2P networking)
-- [ ] 🔗 Smart contracts (Blockchain)
-- [ ] 📚 Documentation
-- [ ] 🛠️ Development tools
+- [ ]
 
-## 🖼️ How should it look/work?
+## How to test
 
-<!-- Describe how you imagine this feature working. Feel free to be creative! -->
-<!-- You can also draw sketches and upload them here -->
-
-
-## 🌟 How important is this feature?
-
-<!-- Put an 'x' in one box -->
-
-- [ ] 🔥 Critical - I really need this to use the app
-- [ ] 🎯 High - This would make the app much better
-- [ ] 😊 Medium - This would be nice to have
-- [ ] 🤷 Low - Just a small improvement
-
-## 📚 Examples
-
-<!-- Have you seen this feature in other apps? Which ones? -->
-<!-- This helps us understand what you're looking for -->
-
-
-## 🔧 Implementation Ideas (Optional)
-
-<!-- If you're a developer and have ideas on how to build this, share them here! -->
-<!-- If you're not a developer, feel free to skip this section -->
-
-
-## 📱💻 Additional Context
-
-<!-- Anything else you want to tell us about this feature? -->
-
-
----
-
-### 🚀 Want to build this feature yourself?
-Great! Comment "I'd like to work on this" and we'll help you get started. Check out our [Beginner Guide](../docs/BEGINNER_GUIDE.md) if you're new to contributing!

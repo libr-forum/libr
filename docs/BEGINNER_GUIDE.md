@@ -69,7 +69,8 @@ testbed/             Docker test network and LAN dev network
 ### Step 1: pick an issue
 
 Look for `good first issue` or `documentation` labels and comment that you would
-like to work on it.
+like to work on it. Each issue lists its scope, where to start, and a "Done when"
+checklist: that is what your pull request should cover, and nothing more.
 
 ### Step 2: create a branch with a good name
 

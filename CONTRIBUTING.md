@@ -42,6 +42,8 @@ The process described here has several goals:
 - Engage the community in working toward the best possible LIBR
 - Enable a sustainable system for LIBR's maintainers to review contributions
 
+Every PR goes to `staging`, the default branch. Maintainers promote `staging` to `main` for releases. The issue's "Scope" and "Done when" sections say what the PR should contain; if they are missing or unclear, ask in the issue before you start.
+
 Please follow these steps to have your contribution considered by the maintainers:
 
 1. **Follow all instructions in [the template](/.github/PULL_REQUEST_TEMPLATE.md)**
@@ -311,13 +313,14 @@ optimize-database-queries
    # Fork the repository on GitHub, then:
    git clone https://github.com/YOUR_USERNAME/libr.git
    cd libr
+   git remote add upstream https://github.com/libr-forum/libr.git
    ```
 
 2. **Create a Feature Branch**
    ```bash
-   # Always start from the latest main branch
-   git checkout main
-   git pull upstream main
+   # Always start from the latest staging branch
+   git checkout staging
+   git pull upstream staging
    
    # Create your feature branch with a simple, descriptive name
    git checkout -b add-user-profile
@@ -334,17 +337,17 @@ optimize-database-queries
 
 4. **Keep Your Branch Updated**
    ```bash
-   # Regularly sync with main to avoid conflicts
+   # Regularly sync with staging to avoid conflicts
    git fetch upstream
-   git rebase upstream/main
+   git rebase upstream/staging
    ```
 
 5. **Push and Create PR**
    ```bash
    # Push your branch
-   git push origin feat/web/user-profile-page
+   git push origin add-user-profile
    
-   # Then create a Pull Request on GitHub
+   # Then open a Pull Request against staging on GitHub (staging is the default)
    ```
 
 ### ✅ Branch Best Practices
@@ -386,7 +389,7 @@ git branch -d add-user-profile
 git push origin --delete add-user-profile
 
 # Clean up merged branches
-git branch --merged main | grep -v main | xargs -n 1 git branch -d
+git branch --merged staging | grep -vE 'main|staging' | xargs -n 1 git branch -d
 ```
 
 Thank you for your contributions to LIBR!

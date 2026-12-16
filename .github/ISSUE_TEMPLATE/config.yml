@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 📚 Beginner Guide
-    url: https://github.com/libr-forum/libr/blob/main/docs/BEGINNER_GUIDE.md
+  - name: Beginner Guide
+    url: https://github.com/libr-forum/libr/blob/staging/docs/BEGINNER_GUIDE.md
     about: New to contributing? Start here for step-by-step guidance!
-  - name: 💬 General Discussion
+  - name: General Discussion
     url: https://github.com/libr-forum/libr/discussions
     about: Ask questions and discuss ideas with the community
-  - name: 📞 Contact Mentors
-    url: https://github.com/libr-forum/libr#contact
-    about: Need direct help? Contact our mentors
