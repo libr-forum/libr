@@ -385,7 +385,7 @@ export const Menubar: React.FC = () => {
           <button
             onClick={() => {
               logger.info('[Menubar] Feedback button clicked.');
-              BrowserOpenURL("https://libr-ashen.vercel.app/eula");
+              BrowserOpenURL("https://libr.social/eula");
             }}
             className='flex justify-start hover:bg-muted/30 libr-button w-full items-center space-x-2 rounded-2xl px-3 py-3 text-muted-foreground hover:text-foreground/90'
           >
@@ -405,7 +405,7 @@ export const Menubar: React.FC = () => {
           <button
             onClick={() => {
               logger.info('[Menubar] Website link clicked.');
-              BrowserOpenURL("https://libr-ashen.vercel.app/");
+              BrowserOpenURL("https://libr.social/");
             }}
             className="flex justify-start hover:bg-muted/30 libr-button w-full items-center space-x-2 rounded-2xl px-3 py-3 text-muted-foreground hover:text-foreground/90"
           >
