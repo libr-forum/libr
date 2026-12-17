@@ -75,21 +75,19 @@ const BackToTop: React.FC = () => {
 };
 
 const App: React.FC = () => {
-  const [isDarkMode, setIsDarkMode] = useState(true);
-
-  useEffect(() => {
-    // Check for saved theme preference or default to light mode
+  // Start from the saved theme, or from the system theme on a first visit,
+  // so the apply effect below never overwrites a saved 'light' with 'dark'.
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const savedTheme = localStorage.getItem('libr-theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-      setIsDarkMode(true);
-    }
-  }, []);
+    if (savedTheme === 'dark') return true;
+    if (savedTheme === 'light') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
 
   useEffect(() => {
     // Apply theme
     document.documentElement.classList.toggle('dark', isDarkMode);
+    document.documentElement.style.colorScheme = isDarkMode ? 'dark' : 'light';
     localStorage.setItem('libr-theme', isDarkMode ? 'dark' : 'light');
     
     // Update meta theme-color for mobile browsers
