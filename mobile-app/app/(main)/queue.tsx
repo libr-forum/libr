@@ -41,7 +41,10 @@ export default function QueueScreen() {
                     public_key: it.cert.msg.author,
                     msg: { content: it.cert.msg.content, ts: it.cert.msg.ts },
                     sign: it.key,
-                    reason: it.kind === 'report' ? it.reason : 'Image attached',
+                    reason:
+                        it.kind === 'report'
+                            ? it.reason
+                            : (it.reason || (/<img[^>]+src="([^">]+)"/i.test(it.cert.msg.content) ? 'Image attached' : 'Text post waiting for review')),
                 },
                 repmod_certs: [],
                 mode: it.kind === 'report' ? 'report' : 'manual_mod',
