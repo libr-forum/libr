@@ -8,7 +8,7 @@ only when a quorum of the community's moderators has signed it, and it is remove
 by a quorum (or by its author). Every reader checks those signatures itself, so a
 storage node or relay that lies is caught, not trusted.
 
-**Website:** [libr.social](https://libr.social) · **Status:** v2 (this code) is complete
+**Website:** [libr.social](https://libr.social) · **Community:** [Discord](https://discord.gg/fDKsM33eRF) · **Status:** v2 (this code) is complete
 and tested but its public network has not launched yet; see
 [#78](https://github.com/libr-forum/libr/issues/78). Want to run a relay or DB node, or
 moderate a community? Open an issue, the setup is in [`docs/RELEASE.md`](docs/RELEASE.md).

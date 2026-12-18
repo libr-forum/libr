@@ -11,7 +11,7 @@ Thanks for using LIBR! Here's how to get help when you need it.
 [Share it in Discussions](https://github.com/libr-forum/libr/discussions/categories/ideas-feature-requests)
 
 ### ❓ **Need Help?**
-[Ask in Q&A Discussions](https://github.com/libr-forum/libr/discussions/categories/q-a)
+[Ask in Q&A Discussions](https://github.com/libr-forum/libr/discussions/categories/q-a), or in `#contributing` on our [Discord](https://discord.gg/fDKsM33eRF)
 
 ## 📚 **Documentation**
 
@@ -64,6 +64,9 @@ git rebase main
 3. Our maintainers will help you resolve them
 
 ## 💬 **Community Channels**
+
+### Discord
+- **[Join the LIBR Discord](https://discord.gg/fDKsM33eRF)** - Chat with contributors and maintainers; ask setup and PR questions in `#contributing`
 
 ### GitHub Discussions (Primary)
 - **[General Discussion](https://github.com/libr-forum/libr/discussions/categories/general)** - Chat about anything LIBR-related
