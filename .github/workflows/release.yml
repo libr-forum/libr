@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
   push:
     tags:
       # Version tags only (v2.0.0, v2.1.0-beta): marker tags like v1-final must not publish a release.
@@ -40,8 +43,12 @@ jobs:
 
           go build -o "$GITHUB_WORKSPACE/libr-relay-${GOOS}-${GOARCH}${EXT}" .
           cd ../../core/libr && go build -o "$GITHUB_WORKSPACE/librctl-${GOOS}-${GOARCH}${EXT}" ./cmd/librctl
+          test -s "$GITHUB_WORKSPACE/libr-relay-${GOOS}-${GOARCH}${EXT}"
+          test -s "$GITHUB_WORKSPACE/librctl-${GOOS}-${GOARCH}${EXT}"
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
+          fail_on_unmatched_files: true
           files: |
             libr-relay-*
             librctl-*
@@ -58,7 +65,11 @@ jobs:
           go-version-file: core/db/go.mod
       - name: Build
         working-directory: core/db
-        run: CGO_ENABLED=1 go build -o "$GITHUB_WORKSPACE/libr-dbnode-linux-amd64" .
+        run: |
+          CGO_ENABLED=1 go build -o "$GITHUB_WORKSPACE/libr-dbnode-linux-amd64" .
+          test -s "$GITHUB_WORKSPACE/libr-dbnode-linux-amd64"
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
+          fail_on_unmatched_files: true
           files: libr-dbnode-linux-amd64
