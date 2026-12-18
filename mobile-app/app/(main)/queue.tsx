@@ -44,7 +44,7 @@ export default function QueueScreen() {
                     reason:
                         it.kind === 'report'
                             ? it.reason
-                            : (it.reason || (/<img[^>]+src="([^">]+)"/i.test(it.cert.msg.content) ? 'Image attached' : 'Text post waiting for review')),
+                            : (it.reason || (/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i.test(it.cert.msg.content) ? 'Image attached' : 'Text post waiting for review')),
                 },
                 repmod_certs: [],
                 mode: it.kind === 'report' ? 'report' : 'manual_mod',
@@ -87,10 +87,10 @@ export default function QueueScreen() {
         if (matchBody) rawContent = matchBody[1].trim();
 
         const imgSrcs: string[] = [];
-        const imgRegex = /<img[^>]+src="([^">]+)"/g;
+        const imgRegex = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
         let match;
         while ((match = imgRegex.exec(rawContent)) !== null) {
-            imgSrcs.push(match[1]);
+            imgSrcs.push(match[1] || match[2]);
         }
 
         const plainContent = rawContent.replace(/<\/?[^>]+(>|$)/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
