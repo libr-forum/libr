@@ -6,6 +6,10 @@ First off, thank you for considering contributing to LIBR! It's people like you 
 
 By participating in this project, you are expected to uphold our [Code of Conduct](CODE_OF_CONDUCT.md). Please read it before contributing.
 
+## Questions
+
+Ask in `#contributing` on our [Discord](https://discord.gg/fDKsM33eRF) or in [GitHub Discussions](https://github.com/libr-forum/libr/discussions). Report bugs and request features in [issues](https://github.com/libr-forum/libr/issues).
+
 ## How Can I Contribute?
 
 ### Reporting Bugs

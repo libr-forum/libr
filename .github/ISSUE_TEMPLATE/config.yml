@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Discord
+    url: https://discord.gg/fDKsM33eRF
+    about: Chat with contributors and maintainers, and ask questions in #contributing
   - name: Beginner Guide
     url: https://github.com/libr-forum/libr/blob/staging/docs/BEGINNER_GUIDE.md
     about: New to contributing? Start here for step-by-step guidance!
