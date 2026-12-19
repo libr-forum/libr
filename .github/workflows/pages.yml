@@ -30,6 +30,7 @@ jobs:
           cache: npm
           cache-dependency-path: landing-page/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       # Single-page app: Pages serves 404.html for unknown paths (/install, /eula, ...),
       # and the router renders the right page from it.

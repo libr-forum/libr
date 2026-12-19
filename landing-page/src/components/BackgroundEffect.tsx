@@ -9,30 +9,28 @@ export const BackgroundEffect: React.FC = () => {
     const isDark = document.documentElement.classList.contains('dark');
     setIsDarkMode(isDark);
     // Generate nodes only once on mount
-    if (nodes.length === 0) {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      const starsCount = Math.floor(width * height / 12000);
-      const generated: { x: number; y: number; radius: number }[] = [];
-      for (let i = 0; i < starsCount; i++) {
-        const centerX = width / 2;
-        const centerY = height / 2;
-        let x, y, distanceFromCenter;
-        do {
-          x = Math.random() * width;
-          y = Math.random() * height;
-          const dx = (x - centerX) / (width / 2);
-          const dy = (y - centerY) / (height / 2);
-          distanceFromCenter = Math.sqrt(dx * dx + dy * dy);
-        } while (Math.random() > distanceFromCenter * 0.8);
-        generated.push({
-          x,
-          y,
-          radius: Math.random() * 1.5 + 3
-        });
-      }
-      setNodes(generated);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const starsCount = Math.floor(width * height / 12000);
+    const generated: { x: number; y: number; radius: number }[] = [];
+    for (let i = 0; i < starsCount; i++) {
+      const centerX = width / 2;
+      const centerY = height / 2;
+      let x, y, distanceFromCenter;
+      do {
+        x = Math.random() * width;
+        y = Math.random() * height;
+        const dx = (x - centerX) / (width / 2);
+        const dy = (y - centerY) / (height / 2);
+        distanceFromCenter = Math.sqrt(dx * dx + dy * dy);
+      } while (Math.random() > distanceFromCenter * 0.8);
+      generated.push({
+        x,
+        y,
+        radius: Math.random() * 1.5 + 3
+      });
     }
+    setNodes(generated);
     const observer = new MutationObserver(() => {
       const updatedIsDark = document.documentElement.classList.contains('dark');
       setIsDarkMode(updatedIsDark);
