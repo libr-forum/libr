@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ReportedMessage, useAppStore } from '../store/useAppStore';
 import { apiService } from '../services/api';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { Check, X, AlertTriangle, MessageSquare, ImageIcon, Flag, Trash2, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Check, X, AlertTriangle, MessageSquare, ImageIcon, FileText, Flag, Trash2, ShieldCheck, RotateCcw } from 'lucide-react';
 import DOMPurify from 'dompurify';
 
 // Parse <HEAD>title</HEAD><BODY>body</BODY> format
@@ -86,7 +86,7 @@ export const MsgReports: React.FC = () => {
   }
 
   const reportCount = reports.filter(r => r.type !== 'manual_mod').length;
-  const imageCount = reports.filter(r => r.type === 'manual_mod').length;
+  const manualModCount = reports.filter(r => r.type === 'manual_mod').length;
 
   const filteredReports = reports.filter(r => {
     if (filter === 'reports') return r.type !== 'manual_mod';
@@ -111,7 +111,7 @@ export const MsgReports: React.FC = () => {
                     </div>
                     <div>
                       <h1 className="text-2xl font-bold text-foreground">Moderation Queue</h1>
-                      <p className="text-muted-foreground">Review incoming images and user-reported live messages.</p>
+                      <p className="text-muted-foreground">Review pending posts and user-reported live messages.</p>
                     </div>
                   </div>
                   <button
@@ -156,7 +156,7 @@ export const MsgReports: React.FC = () => {
                         : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'
                     }`}
                   >
-                    Image Reviews ({imageCount})
+                    Pre-publish Reviews ({manualModCount})
                   </button>
                 </div>
 
@@ -183,6 +183,7 @@ export const MsgReports: React.FC = () => {
                       const { title, body } = parseContent(report.content);
                       const { textHtml, imgSrcs } = extractImages(body);
                       const isManualMod = report.type === 'manual_mod';
+                      const hasImages = imgSrcs.length > 0;
 
                       return (
                         <motion.div
@@ -196,9 +197,15 @@ export const MsgReports: React.FC = () => {
                             {/* Type Badge */}
                             <div className="flex items-center justify-between mb-3">
                               {isManualMod ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">
-                                  <ImageIcon className="w-3.5 h-3.5" /> Image Review (Pre-publish)
-                                </span>
+                                hasImages ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">
+                                    <ImageIcon className="w-3.5 h-3.5" /> Image Review (Pre-publish)
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">
+                                    <FileText className="w-3.5 h-3.5" /> Text Review (Pre-publish)
+                                  </span>
+                                )
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30">
                                   <Flag className="w-3.5 h-3.5" /> User Report (Live Message)
@@ -245,7 +252,9 @@ export const MsgReports: React.FC = () => {
                               <span className="font-semibold text-libr-secondary">
                                 {isManualMod ? 'Trigger:' : 'Reason:'}
                               </span>
-                              <span className="ml-2">{report.note || (isManualMod ? 'Image attached' : '—')}</span>
+                              <span className="ml-2">
+                                {report.note || (isManualMod ? (hasImages ? 'Image attached' : 'Text post waiting for review') : '—')}
+                              </span>
                             </div>
                           </div>
 
