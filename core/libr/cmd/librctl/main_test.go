@@ -125,6 +125,8 @@ func TestReviewQueue(t *testing.T) {
 		{"buy spam", false, false},
 		{"about the election", false, true},
 		{`<img src="data:image/png;base64,AA">`, false, true},
+		{`<img src='data:image/png;base64,AA'>`, false, true},
+		{`<div style="background:url(x.png)">hi</div>`, false, true},
 	} {
 		ok, err := pol(ctx, proto.Msg{Content: []byte(tc.text)})
 		if ok != tc.ok || errors.Is(err, moderator.ErrDefer) != tc.queued {

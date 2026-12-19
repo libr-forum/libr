@@ -62,7 +62,10 @@ func openAudit(path string) (func(auditEntry), error) {
 	}, nil
 }
 
-var imgRe = regexp.MustCompile(`(?i)<img\s+[^>]*src="data:image/[a-z+]+;base64,([^"]+)"[^>]*>`)
+// imgRe is the image tag both apps write: an image the vision model can judge. Any
+// other media form, or extra attributes (a style can load another image), is left in
+// the text, where moderator.HasMedia sends the post to a human.
+var imgRe = regexp.MustCompile(`<img src="data:image/[a-z+]+;base64,([A-Za-z0-9+/=]+)"\s*/?>`)
 
 const llmSystem = `You are a content moderator for the online community "%s". The community's rules:
 %s
@@ -130,10 +133,10 @@ func (c llmConfig) policy(hc *http.Client) moderator.Policy {
 		}
 		content := string(m.Content)
 		images := imgRe.FindAllStringSubmatch(content, -1)
-		if strings.Contains(content, "data:image/") && len(images) == 0 {
-			return false, fmt.Errorf("unrecognised image encoding: %w", moderator.ErrDefer)
-		}
 		text := strings.TrimSpace(imgRe.ReplaceAllString(content, ""))
+		if moderator.HasMedia(text) {
+			return false, fmt.Errorf("media the policy cannot judge: %w", moderator.ErrDefer)
+		}
 		id := m.ID()
 		record := func(kind, model string, start time.Time, ok bool, reason string, err error) {
 			if c.audit == nil {
@@ -183,15 +186,20 @@ func (c llmConfig) reportPolicy(hc *http.Client) moderator.ReportPolicy {
 			return false, fmt.Errorf("no rules for community %q: %w", m.Community, moderator.ErrDefer)
 		}
 		content := string(m.Content)
+		found := imgRe.FindAllStringSubmatch(content, -1)
+		text := strings.TrimSpace(imgRe.ReplaceAllString(content, ""))
+		if moderator.HasMedia(text) || len(found) > 0 && c.VisionModel == "" {
+			// media the model cannot see (another form, or no vision model): a human decides
+			return false, fmt.Errorf("reported media the policy cannot judge: %w", moderator.ErrDefer)
+		}
 		var images []string
 		model := c.Model
-		if found := imgRe.FindAllStringSubmatch(content, -1); len(found) > 0 && c.VisionModel != "" {
+		if len(found) > 0 {
 			model = c.VisionModel
 			for _, f := range found {
 				images = append(images, f[1])
 			}
 		}
-		text := strings.TrimSpace(imgRe.ReplaceAllString(content, ""))
 		if len(reason) > 500 {
 			reason = reason[:500]
 		}

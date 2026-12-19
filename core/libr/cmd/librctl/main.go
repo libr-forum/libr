@@ -422,12 +422,10 @@ func modServe(args []string) error {
 }
 
 // withReview defers to the human queue posts that p approves but that hold one of
-// words, or an image unless p judges images itself; p's rejections stand.
+// words, or media (moderator.HasMedia) unless p judges images itself; p's rejections
+// stand.
 func withReview(p moderator.Policy, words []string, images bool) moderator.Policy {
-	if images {
-		words = append(words, "data:image/")
-	}
-	if len(words) == 0 {
+	if len(words) == 0 && !images {
 		return p
 	}
 	review := moderator.Keywords(words...)
@@ -436,7 +434,7 @@ func withReview(p moderator.Policy, words []string, images bool) moderator.Polic
 		if err != nil || !ok {
 			return ok, err
 		}
-		if clean, _ := review(ctx, m); !clean {
+		if clean, _ := review(ctx, m); !clean || images && moderator.HasMedia(string(m.Content)) {
 			return false, moderator.ErrDefer
 		}
 		return true, nil
