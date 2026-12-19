@@ -12,12 +12,11 @@ import (
 )
 
 var (
-	imageRe = regexp.MustCompile(`(?i)<img\s+[^>]*src="data:image/`)
-	linkRe  = regexp.MustCompile(`(?i)\b((?:https?://|www\d{0,3}[.]|[a-z0-9.\-]+[.][a-z]{2,4}/)[^\s]+)`)
+	linkRe = regexp.MustCompile(`(?i)\b((?:https?://|www\d{0,3}[.]|[a-z0-9.\-]+[.][a-z]{2,4}/)[^\s]+)`)
 )
 
 // postPolicy is the v1 moderation pipeline as a v2 policy: images go to the human
-// review queue; forbidden words and links are rejected; text is judged by the
+// review queue (moderator.HasMedia: any form the app could display); forbidden words and links are rejected; text is judged by the
 // configured LLM, else Google NLP. When the classifier fails the post goes to a human
 // (v1 approved it).
 func postPolicy(ctx context.Context, m proto.Msg) (bool, error) {
@@ -56,7 +55,7 @@ func classifyCtx(ctx context.Context, content string) (bool, error) {
 var classifier = classify
 
 func classify(content string) (bool, error) {
-	if imageRe.MatchString(content) {
+	if moderator.HasMedia(content) {
 		return false, moderator.ErrDefer
 	}
 	lower := strings.ToLower(content)
@@ -68,6 +67,14 @@ func classify(content string) (bool, error) {
 	if linkRe.MatchString(content) {
 		return false, nil
 	}
+	return judgeText(content)
+}
+
+// judgeText is classifyText; tests swap it.
+var judgeText = classifyText
+
+// classifyText judges text with the configured LLM, else Google NLP.
+func classifyText(content string) (bool, error) {
 	if cfg, err := service.ReadModConfigFile(); err == nil && cfg.LLMEnabled {
 		if clean, err := service.AnalyzeWithLLM(content, cfg); err == nil {
 			return clean, nil

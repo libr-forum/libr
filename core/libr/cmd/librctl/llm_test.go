@@ -75,6 +75,13 @@ func TestLLMPolicy(t *testing.T) {
 		{"other", "hello"},                      // no rules
 		{"g", "garble"},                         // unreadable answer
 		{"g", `<img src="data:image/png,raw">`}, // image the policy cannot extract
+		// media in a form the apps do not write: the desktop app still shows it
+		{"g", `<img src='data:image/png;base64,AAAA'>`},
+		{"g", `<img src=data:image/png;base64,AAAA>`},
+		{"g", `<img src="data&#58;image/png;base64,AAAA">`},
+		{"g", `<img src="data:image/png;base64,AAAA" style="background:url(x)">`},
+		{"g", `<img src="//203.0.113.7/pixel.png">`},
+		{"g", `<svg><image href="x.png"/></svg>`},
 	} {
 		if ok, err := ask(tc.community, tc.content); ok || !errors.Is(err, moderator.ErrDefer) {
 			t.Fatalf("%q in %q: want deferral, got %v %v", tc.content, tc.community, ok, err)
@@ -110,6 +117,18 @@ func TestLLMReport(t *testing.T) {
 	models = nil
 	if rm, err := report(`<img src="data:image/png;base64,AAAA">`, "x"); rm || err != nil || models[0] != "vision" {
 		t.Fatalf("image report: %v %v %v", rm, err, models)
+	}
+	for _, content := range []string{
+		`<img src='data:image/png;base64,AAAA'>`,                           // another quoting
+		`<img src="data:image/png;base64,AAAA" style="background:url(x)">`, // extra attribute
+	} {
+		if rm, err := report(content, "x"); rm || !errors.Is(err, moderator.ErrDefer) {
+			t.Errorf("%s: %v %v, want a human", content, rm, err)
+		}
+	}
+	noVision := llmConfig{URL: srv.URL, Model: "text", Rules: map[string]string{"g": "no BAD"}}.reportPolicy(srv.Client())
+	if rm, err := noVision(context.Background(), proto.Msg{Community: "g", Content: []byte(`<img src="data:image/png;base64,AAAA">`)}, "x"); rm || !errors.Is(err, moderator.ErrDefer) {
+		t.Errorf("image report without a vision model: %v %v, want a human", rm, err)
 	}
 	if len(audit) != 3 || audit[1].Kind != "report" || audit[1].Decision != "remove" || audit[1].Report != "mentions BAD" {
 		t.Fatalf("audit %+v", audit)
