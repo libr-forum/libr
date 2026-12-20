@@ -51,6 +51,8 @@ var (
 	ErrNotStored = errors.New("not enough storage receipts")
 	// ErrRemoved: the post has a verified removal (moderator quorum or author).
 	ErrRemoved = errors.New("post was removed")
+	// ErrReasonTooLong: a report's reason is longer than proto.MaxReason bytes.
+	ErrReasonTooLong = errors.New("report reason too long")
 )
 
 // Event is one network request, for measurements (librctl --trace writes JSON lines).
