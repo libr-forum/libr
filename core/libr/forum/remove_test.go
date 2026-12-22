@@ -112,6 +112,50 @@ func TestReport(t *testing.T) {
 	}
 }
 
+// TestReportReasonTooLong: an oversized reason fails at once and leaves nothing pending,
+// instead of being retried after every moderator refuses it.
+func TestReportReasonTooLong(t *testing.T) {
+	// No network: the check runs before the client looks at anything else.
+	var c Client
+	_, err := c.Report(context.Background(), proto.MsgCert{}, strings.Repeat("x", proto.MaxReason+1))
+	if !errors.Is(err, ErrReasonTooLong) {
+		t.Fatalf("1025-byte reason: err = %v, want ErrReasonTooLong", err)
+	}
+	var q *QuorumError
+	if errors.As(err, &q) || errors.Is(err, ErrPending) {
+		t.Fatalf("1025-byte reason became a pending item: %v", err)
+	}
+	// The limit is in bytes: 342 three-byte runes are 1026 bytes.
+	if _, err := c.Report(context.Background(), proto.MsgCert{}, strings.Repeat("আ", 342)); !errors.Is(err, ErrReasonTooLong) {
+		t.Fatalf("multi-byte reason over the limit: err = %v, want ErrReasonTooLong", err)
+	}
+}
+
+// TestReportReasonAtLimit: a reason of exactly proto.MaxReason bytes is still accepted.
+func TestReportReasonAtLimit(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts 10 hosts")
+	}
+	removeMe := func(_ context.Context, m proto.Msg, _ string) (bool, error) {
+		return strings.Contains(string(m.Content), "remove-me"), nil
+	}
+	w := newWorld(t, 1, 4, moderator.ApproveAll, withReport(removeMe))
+	bad, err := w.submit("please remove-me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := ctx90()
+	defer cancel()
+	r, err := w.client.Report(ctx, bad.Cert, strings.Repeat("x", proto.MaxReason))
+	if err != nil {
+		t.Fatalf("1024-byte reason: %v", err)
+	}
+	if r.Tomb.Kind() != "mod" {
+		t.Fatalf("tombstone %+v", r.Tomb)
+	}
+	<-r.Done
+}
+
 // TestSecondCertSuppressed: after removal, the same message re-approved under a
 // different quorum (a different certificate hash) cannot be indexed again, and readers
 // still hide it.

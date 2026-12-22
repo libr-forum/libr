@@ -37,6 +37,11 @@ func (c *Client) Delete(ctx context.Context, cert proto.MsgCert) (*Removed, erro
 // removal quorum it tombstones the message; ErrRejected if the moderators keep it; a
 // *QuorumError (resumable) while they are still deciding.
 func (c *Client) Report(ctx context.Context, cert proto.MsgCert, reason string) (*Removed, error) {
+	// Moderators refuse a longer reason, and the client would keep retrying it as if
+	// they were unreachable, so reject it before anything is sent or stored.
+	if len(reason) > proto.MaxReason {
+		return nil, fmt.Errorf("%w: %d bytes, at most %d", ErrReasonTooLong, len(reason), proto.MaxReason)
+	}
 	set, ok := c.Sets.Head(cert.Msg.Community)
 	if !ok {
 		return nil, fmt.Errorf("unknown community %q", cert.Msg.Community)
