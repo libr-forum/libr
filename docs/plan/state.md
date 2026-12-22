@@ -43,7 +43,7 @@ The full design and work packages are in `v3.md`.
 | Predictable index keys | Every placement key is salted per epoch |
 | Dropped store receipts | One storage certificate per post, checked by every reader |
 | No re-replication | New set members fetch and sign what they now hold |
-| Removal reaches only some replicas | Removal labels go to the storage set and the index set |
+| Removal reaches only some replicas | Labels are kept by their own node set and passed on every epoch; operators decline posts one by one |
 | Free identities | Quota per epoch, with grants for new users |
 
 ## 4. Rewrite or evolve?

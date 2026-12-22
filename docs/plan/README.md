@@ -52,7 +52,8 @@ Each WP in `v3.md` names a suggested owner. Either of us can still take any WP; 
 
 ## 4. Spec and decisions
 
-- **`docs/spec/yellowpaper.tex`** (the Yellow Paper) states the protocol rules formally. **`docs/spec/*.md`** holds implementation notes. Together they describe the protocol as built: objects, wire messages, rules for nodes, moderators and readers. Each WP updates it in the same PR as the code. A part that is designed but not built is marked *proposed*.
+- **`docs/spec/*.md`** holds the implementation notes: objects, wire messages, rules for nodes, moderators and readers, as built. Each WP updates them in the same PR as the code. A part that is designed but not built is marked *proposed*.
+- **`docs/spec/protocol.tex`** is the formal spec: the protocol rules, stated precisely. It is written once the design is stable (`v3.md`, D18).
 - **`docs/decisions/NNNN-title.md`** records each choice in a few lines: context, decision, consequences. Examples: the label quorum, open and moderated storage, the BLS library.
 - **`docs/limits.md`** lists abuse limits and known gaps. A WP that closes or opens a gap updates it.
 
