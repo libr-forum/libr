@@ -227,7 +227,7 @@ export default function ArchitectureAnimation() {
       const h = window.innerHeight;
 
       // Decide factor based on width breakpoints
-      let factor = 1.5;
+      const factor = 1.5;
       // if (w < 1750 && w >= 1400) {
       //   factor = 1.5;
       // } else if (w < 1400) {
