@@ -51,7 +51,7 @@ We assign the lanes in `v3.md`. Both of us can still change any package; the lan
 
 ## 4. Spec and decisions
 
-- **`docs/spec/`** describes the protocol as built: objects, wire messages, rules for nodes, moderators and readers. Each WP updates it in the same PR as the code. A part that is designed but not built is marked *proposed*.
+- **`docs/spec/yellowpaper.tex`** (the Yellow Paper) states the protocol rules formally. **`docs/spec/*.md`** holds implementation notes. Together they describe the protocol as built: objects, wire messages, rules for nodes, moderators and readers. Each WP updates it in the same PR as the code. A part that is designed but not built is marked *proposed*.
 - **`docs/decisions/NNNN-title.md`** records each choice in a few lines: context, decision, consequences. Examples: the q_mod default, open messages per community, quota sources.
 - **`docs/limits.md`** lists abuse limits and known gaps. A WP that closes or opens a gap updates it.
 
