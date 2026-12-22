@@ -1,11 +1,11 @@
 # How we build LIBR v3
 
-LIBR v3 is one protocol: the v2 core plus elected moderator sets, replica certificates, quotas and an optional on-chain profile. This folder holds the plan. The plan changes only through pull requests.
+LIBR v3 is one protocol: certified storage, quotas and signed moderation labels, governed on Ethereum for public communities and by a signed file for private ones. This folder holds the plan. The plan changes only through pull requests.
 
 | File | What |
 |---|---|
 | `README.md` | How we work (this file) |
-| `state.md` | What exists today, what is missing, what waits on the governance proposal |
+| `state.md` | What v2 does today, its known gaps, and what v3 keeps, rewrites and adds |
 | `v3.md` | The implementation plan: work packages, order, owners. Reviewed in its own draft PR |
 
 ## 1. Flow
@@ -30,16 +30,17 @@ Size: one PR, ideally under about 600 changed lines excluding tests. Split anyth
 
 **Interfaces first.** When two WPs meet at an interface, the interface lands first as its own small PR: the type in `core/libr/proto`, the spec section, and a stub or a fake. Both sides then build in parallel against it.
 
-**Lanes.** To avoid stepping on each other, each of us owns areas, recorded in `CODEOWNERS`. Proposed:
+**Lanes.** To avoid stepping on each other, each of us has suggested areas. They go into `CODEOWNERS` as the packages land:
 
-| Area | Packages |
-|---|---|
-| Objects and moderator sets | `proto`, `moderator`, `cmd/librctl` |
-| Storage and networking | `dbnode`, `p2p`, `wire`, `forum` |
-| Apps | `app`, `core/mod_client`, `mobile-app` |
-| Chain profile (later) | new `chain/` module |
+| Area | Packages | Suggested owner |
+|---|---|---|
+| Objects, snapshots, placement | `keys`, `msg`, `snapshot`, `place` | @lakshyajain-0291 |
+| Storage, client and networking | `storage`, `client`, `p2p`, `wire`, `core/db` | @lakshyajain-0291 |
+| Apps and tools | `app`, `core/mod_client`, `mobile-app`, `cmd/librctl` | @lakshyajain-0291 |
+| Contracts, simulations, audits | `contracts/`, `experiments/v3-sim/`, `audit` | @Aradhya2708 |
+| Spec and moderation | `docs/spec`, `moderator` | shared |
 
-We assign the lanes in `v3.md`. Both of us can still change any package; the lane owner reviews.
+Each WP in `v3.md` names a suggested owner. Either of us can still take any WP; the other reviews.
 
 ## 3. Branches and PRs
 
@@ -52,7 +53,7 @@ We assign the lanes in `v3.md`. Both of us can still change any package; the lan
 ## 4. Spec and decisions
 
 - **`docs/spec/yellowpaper.tex`** (the Yellow Paper) states the protocol rules formally. **`docs/spec/*.md`** holds implementation notes. Together they describe the protocol as built: objects, wire messages, rules for nodes, moderators and readers. Each WP updates it in the same PR as the code. A part that is designed but not built is marked *proposed*.
-- **`docs/decisions/NNNN-title.md`** records each choice in a few lines: context, decision, consequences. Examples: the q_mod default, open messages per community, quota sources.
+- **`docs/decisions/NNNN-title.md`** records each choice in a few lines: context, decision, consequences. Examples: the label quorum, open and moderated storage, the BLS library.
 - **`docs/limits.md`** lists abuse limits and known gaps. A WP that closes or opens a gap updates it.
 
 ## 5. Done means

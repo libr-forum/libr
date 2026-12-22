@@ -1,6 +1,6 @@
 # State of LIBR (December 2026)
 
-What exists, what is missing, and what waits on the governance proposal. Code references are to `staging`.
+What v2 does, its known gaps, and what v3 keeps, rewrites and adds. Code references are to `staging`.
 
 ## 1. Built (v2)
 
@@ -33,34 +33,31 @@ What exists, what is missing, and what waits on the governance proposal. Code re
 | Trust in a genesis file comes from where it was downloaded | none yet |
 | No public network yet (`seeds.json` empty) | #78 |
 
-## 3. The unified protocol: what is needed
+## 3. What v3 changes
 
-Profiles: P0 is LIBR today. P1 adds hand-off with no chain. P2 adds the Ethereum profile, and P3 the economics. R-numbers refer to the governance review.
+The full design and work packages are in `v3.md`.
 
-| Item | Profile | Waits on the reply? |
-|---|---|---|
-| Community parameters in the genesis: q_mod (default 2f+1), τ_pend, allowed kinds | P0 | No |
-| Index keys salted per epoch (from the previous set's hash in P1, the beacon in P2) | P1 | No |
-| Moderator-set hand-off: 2f+1 of set e sign set e+1; revocation; snapshot chain | P1 | Partly: the election rules |
-| Elections and a bounded constitution (tiers, safe region, change budget) | P1 | Yes |
-| Replica certificates in place of dropped receipts; per-statement thresholds | P1 | Mostly no (R5) |
-| Handover and re-replication | P1 | No (#85) |
-| Removal as accumulating evidence; status = approved ∧ ¬removed | P0/P1 | No (mostly built) |
-| Open messages as a per-community option | P1 | No (R2) |
-| Quotas and grants; pluggable source per community | P1 | Yes (R13) |
-| Registry, stake, beacon, on-chain constitution, fraud proofs | P2 | Yes |
-| Storage pay, endorsements, exit | P3 | Yes |
+| Gap in v2 | Answer in v3 |
+|---|---|
+| No hand-off, rotation or elections | A snapshot per epoch, from contracts or a founder-signed file |
+| Predictable index keys | Every placement key is salted per epoch |
+| Dropped store receipts | One storage certificate per post, checked by every reader |
+| No re-replication | New set members fetch and sign what they now hold |
+| Removal reaches only some replicas | Removal labels go to the storage set and the index set |
+| Free identities | Quota per epoch, with grants for new users |
 
 ## 4. Rewrite or evolve?
 
-**Evolve.** A from-scratch v3 would cost more than it buys:
+**Same repository, new protocol core.** An earlier version of this file said "evolve". The v3 design has since changed the message format, the certificate, placement and moderation, so those packages are rewritten. The rest carries over.
 
-- **The core is small and already layered.** Objects, storage, client and app are separate packages, so new parts slot in beside them.
-- **The hard parts are done and tested.** That covers relayed NAT networking, the testnets, the docker e2e, the apps, the mobile bridge and release CI.
-- **The designed future already has hooks.** The v2 objects have the `PrevHash`, `TallyHash` and threshold fields, and the hand-off stub.
-- **What changes is additive.** Hand-off, replica certificates, quotas, kinds, parameters and the chain module are each additive. They replace a few rules (receipts, index keys), not the architecture.
+| Keep | Rewrite | New |
+|---|---|---|
+| `p2p`, `wire`, `seeds` | `proto` → `keys`, `msg` | `contracts/` |
+| `app`, desktop and mobile apps | `proto/modset.go` → `snapshot` | `place`, `audit` |
+| `internal/testnet`, `testbed`, `deploy`, CI | `dbnode` → `storage` | Light client |
+| Moderator policies and review queue | `forum` → `client` | `experiments/v3-sim/` |
+| `core/db` and its store (new schema) | Vote service → labels and approvals | |
 
-**What should be new is the wire version, not the codebase.** v3 objects get new version fields and `/libr/3/...` protocol IDs, which breaks v2 compatibility once, at cutover. Two parts may need deeper rework, as WPs rather than a rewrite:
+That is roughly half of `core/libr`. A clean repository would cost more than it buys: relayed NAT networking, the testnets, the docker e2e, both apps, the mobile bridge and release CI already work and are tested.
 
-- `forum`, the largest package, if replica certificates change the write path;
-- `proto/modset.go`, for the snapshot chain.
+v3 uses new package names and `/libr/3/...` protocol IDs next to v2, so `staging` always runs. The cutover removes v2, and compatibility breaks once.
