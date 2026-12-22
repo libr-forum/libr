@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run spike topology
         run: core/libr/internal/testnet/dhtspike/run.sh
 
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run testbed/e2e.sh
         run: testbed/e2e.sh
 
@@ -42,8 +42,8 @@ jobs:
       run:
         working-directory: core/libr
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: core/libr/go.mod
           cache-dependency-path: core/libr/go.sum
@@ -54,7 +54,7 @@ jobs:
           done
       - name: Keep failing inputs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-corpus
           path: core/libr/proto/testdata/fuzz
