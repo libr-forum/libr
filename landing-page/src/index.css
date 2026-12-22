@@ -5,8 +5,9 @@
 /* Libr Theme System */
 @layer base {
   :root {
-    /* Declare the scheme so browsers' forced dark mode does not recolour the light theme. */
-    color-scheme: light;
+    /* "only light" (not plain "light") is what stops forced dark mode in Chromium
+       browsers from recolouring the light theme. */
+    color-scheme: only light;
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
 
