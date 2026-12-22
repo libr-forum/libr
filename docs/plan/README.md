@@ -1,0 +1,78 @@
+# How we build LIBR v3
+
+LIBR v3 is one protocol: the v2 core plus elected moderator sets, replica certificates, quotas and an optional on-chain profile. This folder holds the plan. The plan changes only through pull requests.
+
+| File | What |
+|---|---|
+| `README.md` | How we work (this file) |
+| `state.md` | What exists today, what is missing, what waits on the governance proposal |
+| `v3.md` | The implementation plan: work packages, order, owners. Reviewed in its own draft PR |
+
+## 1. Flow
+
+1. **Plan PR.** `docs/plan/v3.md` opens as a draft PR to `staging`. We discuss it in review comments, change it in the same PR, and merge it when both maintainers approve.
+2. **Issues.** After the merge, every work package (WP) in `v3.md` becomes one issue, from the *Work package* template. Each phase gets a milestone and one tracking issue, and the WP issues are its sub-issues.
+3. **Build.** Each of us picks WPs from the board and works on them independently, one branch and one PR per WP.
+4. **Integrate.** A phase ends when its WPs are merged, the docker e2e (`testbed/e2e.sh`) passes, and `docs/v2-limits.md` (renamed `docs/limits.md`) is updated.
+5. **Release.** `staging` → `main` PR, a tag, and release notes, per `docs/RELEASE.md`.
+
+## 2. Work packages
+
+A WP is the unit we split work by. Each one has:
+
+- **One owner.** That person writes it; the other reviews.
+- **A goal, and its scope** (what is in, what is not).
+- **Interfaces.** The types, wire messages or functions other WPs depend on.
+- **Depends on.** The WPs that must merge first.
+- **Done when.** Tests that prove it, plus spec and limits updates.
+
+Size: one PR, ideally under about 600 changed lines excluding tests. Split anything bigger.
+
+**Interfaces first.** When two WPs meet at an interface, the interface lands first as its own small PR: the type in `core/libr/proto`, the spec section, and a stub or a fake. Both sides then build in parallel against it.
+
+**Lanes.** To avoid stepping on each other, each of us owns areas, recorded in `CODEOWNERS`. Proposed:
+
+| Area | Packages |
+|---|---|
+| Objects and moderator sets | `proto`, `moderator`, `cmd/librctl` |
+| Storage and networking | `dbnode`, `p2p`, `wire`, `forum` |
+| Apps | `app`, `core/mod_client`, `mobile-app` |
+| Chain profile (later) | new `chain/` module |
+
+We assign the lanes in `v3.md`. Both of us can still change any package; the lane owner reviews.
+
+## 3. Branches and PRs
+
+- Branch from `staging`: `feat/wp-<n>-<short-name>`, `fix/...` or `docs/...`.
+- PR to `staging`, linked to its issue (`Fixes #n`).
+- Merge needs one approval from the other maintainer, plus green CI. Squash merge.
+- **No long-lived v3 branch.** `staging` stays runnable. Protocol changes add new object versions and `/libr/3/...` protocol IDs next to v2, behind `app.Config` switches, until the cutover WP removes v2.
+- Commit messages use the conventional format (`CONTRIBUTING.md`).
+
+## 4. Spec and decisions
+
+- **`docs/spec/`** describes the protocol as built: objects, wire messages, rules for nodes, moderators and readers. Each WP updates it in the same PR as the code. A part that is designed but not built is marked *proposed*.
+- **`docs/decisions/NNNN-title.md`** records each choice in a few lines: context, decision, consequences. Examples: the q_mod default, open messages per community, quota sources.
+- **`docs/limits.md`** lists abuse limits and known gaps. A WP that closes or opens a gap updates it.
+
+## 5. Done means
+
+- [ ] `go test -race ./...` passes in every module touched; frontend and mobile checks where touched.
+- [ ] New behaviour has a test, and a network test (`internal/testnet`) if it crosses peers.
+- [ ] Spec, limits and decisions updated.
+- [ ] The issue's *Done when* list is met.
+
+## 6. Labels, milestones, board
+
+- **Labels.**
+  - `v3`;
+  - areas: `area/proto`, `area/moderation`, `area/storage`, `area/network`, `area/apps`, `area/chain`, `area/economics`;
+  - status: `spec`, `blocked`.
+- **Milestones.** One per phase in `v3.md`.
+- **Board.** GitHub project "LIBR v3" with columns Todo, In progress, In review, Done.
+
+## 7. Staying in sync
+
+- **Async update.** A short weekly comment on the phase tracking issue: done, next, blocked.
+- **Blockers.** A blocked WP gets the `blocked` label and a comment naming what blocks it.
+- **Disagreements.** Settle them in the PR. If we can't, write a decision record and decide there.
