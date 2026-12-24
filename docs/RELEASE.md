@@ -155,7 +155,7 @@ Checklist (copy into the release PR):
 - [ ] Section 3 check passes against the production network
 - [ ] Desktop: `wails build -tags webkit2_41` on Linux; macOS/Windows builds; post, report, delete, and (as a moderator) approve an image from the review page
 - [ ] Android: `mobile-app/go-core/build-android.sh`, then `cd mobile-app/android && ./gradlew assembleRelease`; install on a device; post, read, report, delete; app restarts keep pending items
-- [ ] `CHANGELOG.md` updated by the changelog workflow; breaking changes called out
+- [ ] After publishing, release notes have a `Changelog` section (added by the changelog workflow; `CHANGELOG.md` is not modified); breaking changes called out
 - [ ] Tag: `git tag vX.Y.Z && git push origin vX.Y.Z` (release workflow attaches relay, `librctl` and DB node binaries; packages via `scripts/build-packages.sh`)
 
 Android notes: gomobile is pinned in `mobile-app/go-core/go.mod`; install `gobind` from
