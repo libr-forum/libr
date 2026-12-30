@@ -5,6 +5,11 @@ on:
     tags:
       # Version tags only (v2.0.0, v2.1.0-beta): marker tags like v1-final must not publish a release.
       - 'v*.*.*'
+  # A change to this file is otherwise only exercised when a version is tagged, so build it on the
+  # pull request that changes it. Nothing is published there: the release steps run on tags only.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
@@ -40,7 +45,19 @@ jobs:
 
           go build -o "$GITHUB_WORKSPACE/libr-relay-${GOOS}-${GOARCH}${EXT}" .
           cd ../../core/libr && go build -o "$GITHUB_WORKSPACE/librctl-${GOOS}-${GOARCH}${EXT}" ./cmd/librctl
+      - name: Check the expected binaries were built
+        run: |
+          EXT=""
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            EXT=".exe"
+          fi
+
+          test -f "libr-relay-${{ matrix.goos }}-${{ matrix.goarch }}${EXT}"
+          test -f "librctl-${{ matrix.goos }}-${{ matrix.goarch }}${EXT}"
       - uses: softprops/action-gh-release@v2
+        # Publishing is for tags. On a pull request the build above still runs, and the token is
+        # read-only for forks, so a pull request can never create or update a release.
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
             libr-relay-*
@@ -59,6 +76,9 @@ jobs:
       - name: Build
         working-directory: core/db
         run: CGO_ENABLED=1 go build -o "$GITHUB_WORKSPACE/libr-dbnode-linux-amd64" .
+      - name: Check the expected binary was built
+        run: test -f libr-dbnode-linux-amd64
       - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: libr-dbnode-linux-amd64
