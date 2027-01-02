@@ -79,7 +79,7 @@ func NewHost(cfg Config, extra ...libp2p.Option) (host.Host, error) {
 		}
 		return libp2p.New(append(append(opts, libp2p.NATPortMap()), extra...)...)
 	}
-	r := &reservations{relays: cfg.Relays, expiry: map[peer.ID]time.Time{}}
+	r := &reservations{relays: cfg.Relays, expiry: map[peer.ID]time.Time{}, made: map[peer.ID]time.Time{}}
 	h, err := libp2p.New(append(append(opts, libp2p.ForceReachabilityPrivate(), libp2p.AddrsFactory(r.addrs)), extra...)...)
 	if err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func NewHost(cfg Config, extra ...libp2p.Option) (host.Host, error) {
 	r.h = h
 	r.refresh(ctx)
 	go r.run(ctx)
-	return &privateHost{Host: h, cancel: cancel}, nil
+	return &privateHost{Host: h, relays: r, cancel: cancel}, nil
 }
 
 // NewDHT starts the routing DHT. DB nodes are servers (they appear in routing tables,

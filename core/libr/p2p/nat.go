@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -31,6 +32,13 @@ type reservations struct {
 
 	mu     sync.Mutex
 	expiry map[peer.ID]time.Time
+	made   map[peer.ID]time.Time
+}
+
+// kept says whether a connection to the relay is still there from the time when the reservation was made. A relay
+// forgets it when the last connection ends, also if the host has connected again since then.
+func (r *reservations) kept(relay peer.ID, made time.Time) bool {
+	return slices.ContainsFunc(r.h.Network().ConnsToPeer(relay), func(c network.Conn) bool { return !c.Stat().Opened.After(made) })
 }
 
 func (r *reservations) addrs([]ma.Multiaddr) []ma.Multiaddr {
@@ -49,14 +57,15 @@ func (r *reservations) addrs([]ma.Multiaddr) []ma.Multiaddr {
 	return out
 }
 
-// refresh (re)reserves on every relay that is disconnected or close to expiry.
+// refresh (re)reserves on every relay that has forgotten the reservation, or will soon.
 func (r *reservations) refresh(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, ri := range r.relays {
 		r.mu.Lock()
 		exp, ok := r.expiry[ri.ID]
+		made := r.made[ri.ID]
 		r.mu.Unlock()
-		if ok && time.Until(exp) > renewMargin && r.h.Network().Connectedness(ri.ID) == network.Connected {
+		if ok && time.Until(exp) > renewMargin && r.kept(ri.ID, made) {
 			continue
 		}
 		wg.Add(1)
@@ -66,6 +75,7 @@ func (r *reservations) refresh(ctx context.Context) {
 			defer cancel()
 			var res *client.Reservation
 			err := r.h.Connect(ctx, ri)
+			made := time.Now()
 			if err == nil {
 				res, err = client.Reserve(ctx, r.h, ri)
 			}
@@ -76,7 +86,7 @@ func (r *reservations) refresh(ctx context.Context) {
 				return
 			}
 			r.h.ConnManager().Protect(ri.ID, "relay")
-			r.expiry[ri.ID] = res.Expiration
+			r.expiry[ri.ID], r.made[ri.ID] = res.Expiration, made
 		}(ri)
 	}
 	wg.Wait()
@@ -98,6 +108,7 @@ func (r *reservations) run(ctx context.Context) {
 // privateHost stops the reservation loop on Close.
 type privateHost struct {
 	host.Host
+	relays *reservations
 	cancel context.CancelFunc
 }
 
