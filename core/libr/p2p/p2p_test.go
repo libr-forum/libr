@@ -2,10 +2,13 @@ package p2p
 
 import (
 	"context"
+	"crypto/ed25519"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/libp2p/go-libp2p"
+	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
@@ -48,4 +51,50 @@ func lanIP(t *testing.T) string {
 	}
 	t.Skip(fmt.Sprint("no non-loopback IPv4 address: ", h.Addrs()))
 	return ""
+}
+
+// A relay that restarts has forgotten its reservations. A private host may be connected to it again before it
+// checks its relays, because it has dialled somebody through it.
+func TestPrivateHostReservesAgain(t *testing.T) {
+	ctx := context.Background()
+	_, key, _ := ed25519.GenerateKey(nil)
+	start := func(listen string) host.Host {
+		relay, err := NewHost(Config{Key: key, Listen: []string{listen}, RelayService: true}, libp2p.ForceReachabilityPublic())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return relay
+	}
+	relay := start("/ip4/127.0.0.1/tcp/0")
+	info := peer.AddrInfo{ID: relay.ID(), Addrs: relay.Addrs()}
+	h, err := NewHost(Config{Listen: []string{"/ip4/127.0.0.1/tcp/0"}, Relays: []peer.AddrInfo{info}, Private: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	reachable := func() error {
+		other, err := NewHost(Config{Listen: []string{"/ip4/127.0.0.1/tcp/0"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer other.Close()
+		return other.Connect(ctx, peer.AddrInfo{ID: h.ID(), Addrs: h.Addrs()})
+	}
+	if err := reachable(); err != nil {
+		t.Fatal(err)
+	}
+
+	relay.Close()
+	relay = start(info.Addrs[0].String())
+	defer relay.Close()
+	for i := 0; h.Connect(ctx, info) != nil; i++ {
+		if i == 50 {
+			t.Fatal("no connection to the new relay")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	h.(*privateHost).relays.refresh(ctx)
+	if err := reachable(); err != nil {
+		t.Errorf("after the relay has restarted: %v", err)
+	}
 }
