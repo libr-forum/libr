@@ -9,7 +9,9 @@ import (
 
 	"github.com/libp2p/go-libp2p"
 	"github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 )
 
 // TestManyPeersBehindOneIP: more than libp2p's default 8 peers sharing one
@@ -96,5 +98,20 @@ func TestPrivateHostReservesAgain(t *testing.T) {
 	h.(*privateHost).relays.refresh(ctx)
 	if err := reachable(); err != nil {
 		t.Errorf("after the relay has restarted: %v", err)
+	}
+
+	// After failed attempts, libp2p doesn't dial a peer for a while, and says so without trying.
+	relay.Close()
+	for h.Network().Connectedness(info.ID) == network.Connected {
+		time.Sleep(20 * time.Millisecond)
+	}
+	for range 30 {
+		h.Network().(*swarm.Swarm).Backoff().AddBackoff(info.ID, info.Addrs[0])
+	}
+	back := start(info.Addrs[0].String())
+	defer back.Close()
+	h.(*privateHost).relays.refresh(ctx)
+	if err := reachable(); err != nil {
+		t.Errorf("after the relay was away for a while: %v", err)
 	}
 }

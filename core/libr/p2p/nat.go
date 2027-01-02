@@ -12,6 +12,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 	"github.com/libp2p/go-libp2p/p2p/protocol/circuitv2/client"
 	ma "github.com/multiformats/go-multiaddr"
 )
@@ -23,6 +24,10 @@ const (
 	renewMargin   = 5 * time.Minute
 	reserveTimout = 15 * time.Second
 )
+
+// libp2p makes the pause after each failed dial of a peer longer, up to 5 minutes. When a relay or a node comes back,
+// nobody should have to wait that long.
+func init() { swarm.BackoffMax = keepTick }
 
 // reservations keeps a private host's reservations on its relays and advertises one
 // circuit address per live reservation and nothing else.
@@ -73,6 +78,10 @@ func (r *reservations) refresh(ctx context.Context) {
 			defer wg.Done()
 			ctx, cancel := context.WithTimeout(ctx, reserveTimout)
 			defer cancel()
+			if s, ok := r.h.Network().(*swarm.Swarm); ok {
+				// It counts every failed dial through the relay, and then refuses to try for a while.
+				s.Backoff().Clear(ri.ID)
+			}
 			var res *client.Reservation
 			err := r.h.Connect(ctx, ri)
 			made := time.Now()
