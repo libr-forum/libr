@@ -85,7 +85,7 @@ We maintain a [CHANGELOG.md](CHANGELOG.md) following the [Keep a Changelog](http
 #### For Contributors:
 - **DO NOT** directly edit the changelog
 - Use conventional commit messages that can be automatically parsed
-- Your changes will be automatically added to the changelog during release
+- Your commit subjects are automatically added to the GitHub release notes when a release is published (`CHANGELOG.md` is not updated automatically)
 
 #### Conventional Commit Format:
 ```
@@ -225,7 +225,7 @@ To try the apps against a real network on your LAN: `DEVNET_IP=<your ip> testbed
 
 LIBR follows [Semantic Versioning](https://semver.org/) and automated changelog generation:
 
-1. **Automated Changelog**: The changelog is automatically updated during releases based on conventional commit messages
+1. **Automated Changelog**: Commits since the previous version tag are listed in the GitHub release notes when a release is published
 2. **Version Bumping**: Versions are determined automatically:
    - `fix:` commits trigger PATCH releases (0.1.0 → 0.1.1)
    - `feat:` commits trigger MINOR releases (0.1.0 → 0.2.0)
@@ -238,7 +238,7 @@ For maintainers creating releases:
 1. Ensure all PRs use conventional commit messages
 2. Review and merge PRs following the pull request guidelines
 3. Create releases by pushing a `v*` tag; follow [docs/RELEASE.md](docs/RELEASE.md)
-4. The changelog will be automatically updated with properly categorized changes
+4. The changelog workflow adds the changes since the previous version tag to the release notes
 
 **📚 For detailed maintainer guidance:** See [docs/MAINTAINER_GUIDE.md](docs/MAINTAINER_GUIDE.md) for best practices on working with new contributors.
 
